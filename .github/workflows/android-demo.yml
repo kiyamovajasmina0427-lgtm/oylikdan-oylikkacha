@@ -32,22 +32,21 @@ jobs:
           java-version: '21'
       - name: Install and export static demo
         run: npm ci --no-audit --no-fund && node node_modules/next/dist/bin/next build mobile && node scripts/mobile-export-check.mjs
-      - name: Resolve Android dependency lock candidate
-        working-directory: mobile/native
-        run: |
-          if ! test -f package-lock.json; then npm install --package-lock-only --ignore-scripts --no-audit --no-fund; fi
-          node -e 'const l=require("./package-lock.json");for(const p of Object.values(l.packages)){if(p.resolved&&!p.resolved.startsWith("https://registry.npmjs.org/"))throw Error("Unexpected registry")}const s=JSON.stringify(l);for(let i=0;i<s.length;i+=800)console.log("OYLIK_NATIVE_LOCK_CHUNK:"+s.slice(i,i+800));console.log("OYLIK_NATIVE_LOCK_END")'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android-lockfile-candidate
-          path: mobile/native/package-lock.json
-          retention-days: 2
-          if-no-files-found: error
+      - name: Verify committed Android dependency lock
+        run: test -f mobile/native/package-lock.json && sha256sum mobile/native/package-lock.json
       - name: Install locked native packages
         working-directory: mobile/native
         run: npm ci --no-audit --no-fund
-      - name: Android SDK 36
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Set up Android SDK 36
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: false
+      - name: Verify SDK setup
+        run: |
+          command -v sdkmanager
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
       - name: Generate and sync Android project
         working-directory: mobile/native
         run: |
@@ -75,7 +74,12 @@ jobs:
           APK=mobile/native/android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -n 8
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" > /tmp/oylik-badging.txt
+          head -n 8 /tmp/oylik-badging.txt
+          grep -q "package: name='uz.oylikplus.demo'" /tmp/oylik-badging.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK" > /tmp/oylik-permissions.txt
+          if grep -q 'android.permission.INTERNET' /tmp/oylik-permissions.txt; then echo 'Unexpected INTERNET permission in offline demo'; exit 1; fi
+          git diff --exit-code -- mobile/native/package-lock.json
           sha256sum "$APK"
           cp "$APK" OYLIK-plus-demo-debug.apk
       - uses: actions/upload-artifact@v4
