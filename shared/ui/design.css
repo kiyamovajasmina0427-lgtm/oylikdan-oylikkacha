@@ -27,3 +27,23 @@
 .oy-app .oy-back{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;margin:6px 0;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:var(--panel)}
 .oy-app #screen-heading:focus{outline:2px solid var(--accent);outline-offset:4px}
 .oy-app nav.oy-quicklinks{margin-top:12px}
+
+/* F1: financial overview first, tools as independent destination cards. */
+.oy-app{--brand:var(--oy-brand-primary,#065f46);--bg:var(--oy-surface,#f5f8f7)}
+.oy-app.oy-dark{--bg:#0f172a}
+.oy-app .oy-hero{border-radius:26px;padding:clamp(18px,4vw,30px);margin-top:14px;background:linear-gradient(145deg,#063b32,#09634d)}
+.oy-app .oy-hero h2{font-size:clamp(30px,6vw,46px);letter-spacing:-.045em;line-height:1.13;overflow-wrap:anywhere}
+.oy-app .oy-hero-meta{border-top:1px solid #ffffff35;padding-top:16px}
+.oy-app .oy-overview-metrics{align-items:stretch;margin:12px 0}
+.oy-app .oy-overview-metrics .oy-card{margin:0;padding:clamp(14px,3vw,22px)}
+.oy-app .oy-limit-card{border-top:3px solid var(--accent);background:var(--panel)}
+.oy-app .oy-overview-metrics h2{font-size:clamp(19px,4vw,27px);letter-spacing:-.03em}
+.oy-app .oy-overview-metrics p{font-size:12px;margin-bottom:0}
+.oy-app .oy-forecast-callout{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px}
+.oy-app .oy-forecast-callout h3{margin:0}.oy-app .oy-forecast-callout p{margin:0;grid-row:2}.oy-app .oy-forecast-callout a{grid-column:2;grid-row:1/span 2}
+.oy-app .oy-modules{margin-top:24px}.oy-app .oy-modules>h3{font-size:17px}
+.oy-app .oy-quicklinks a{min-height:84px;justify-content:flex-start;text-align:left;gap:10px;padding:12px;border-radius:16px;box-shadow:var(--shadow)}
+.oy-app .oy-module-icon{flex:0 0 32px;width:32px;height:32px;padding:6px;border-radius:10px;color:var(--accent);background:var(--bg)}
+.oy-app .oy-bottom a[data-active=true]{box-shadow:inset 0 2px var(--accent)}
+@media(max-width:480px){.oy-app .oy-overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.oy-app .oy-overview-metrics .oy-kicker{font-size:10px;min-height:30px}.oy-app .oy-forecast-callout{grid-template-columns:1fr}.oy-app .oy-forecast-callout a{grid-column:1;grid-row:auto;justify-self:start}.oy-app .oy-quicklinks a{min-height:76px;gap:7px;padding:10px;font-size:12px}.oy-app .oy-module-icon{flex-basis:28px;width:28px;height:28px}}
+@media(max-width:340px){.oy-app .oy-overview-metrics{grid-template-columns:minmax(0,1fr)}.oy-app .oy-overview-metrics .oy-kicker{min-height:0}}

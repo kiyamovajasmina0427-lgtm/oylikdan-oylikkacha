@@ -35,7 +35,7 @@ a=check_bundle(apk,"classes","assets/","AndroidManifest.xml",True)
 b=check_bundle(aab,"base/dex/","base/assets/","base/manifest/AndroidManifest.xml",False)
 badging=(report/"APK-badging.txt").read_text()
 assert "package: name='uz.oylikplus.demo'" in badging
-assert "versionCode='10002'" in badging and "versionName='1.0.0-rc.2'" in badging
+assert "versionCode='10003'" in badging and "versionName='1.0.0-rc.3'" in badging
 permissions=(report/"APK-permissions.txt").read_text()
 assert "android.permission.INTERNET" not in permissions
 xml=(report/"APK-manifest.txt").read_text()
@@ -54,7 +54,7 @@ for path in paths:
     assert app is not None and app.get(key("allowBackup"))=="false" and app.get(key("usesCleartextTraffic"))=="false"
     assert app.get(key("debuggable"),"false")=="false"
 (report/"AAB-release-manifest.xml").write_bytes(paths[0].read_bytes())
-result={"candidate":"1.0.0-rc.2","package":app_id,"apk":a,"aab":b,
+result={"candidate":"1.0.0-rc.3","package":app_id,"apk":a,"aab":b,
         "apkSigning":"verified debug signature by apksigner","aabSigning":"unsigned",
         "permissions":"no INTERNET in APK or checked release manifest","physicalDeviceTest":False,
         "aabValidation":"ZIP integrity, expected bundle layout, assets and packaged/merged release manifest; not Play certification"}
