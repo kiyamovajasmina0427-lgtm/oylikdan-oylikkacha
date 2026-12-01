@@ -44,3 +44,6 @@ export function syntheticPreviewEmail(value){return typeof value==='string'&&/^[
 export function financialWritesAllowed(env){return isLocalTest(env)&&env.OYLIK_TEST_READ_ONLY!=='1'}
 
 export function requiresPreviewAcceptance(env){return accountEnabled(env)&&!financialWritesAllowed(env)}
+
+// This experiment does NOT enable hosted or production native authentication.
+export function mobileProtocolTestEnabled(env){return isLocalTest(env)&&env.OYLIK_TEST_READ_ONLY==='1'&&env.OYLIK_MOBILE_PROTOCOL_TEST==='1'}

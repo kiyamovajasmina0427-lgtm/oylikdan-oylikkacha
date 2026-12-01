@@ -46,7 +46,7 @@ try{
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'cabinet overflow '+screen+' '+width);
    }
    await page.goBack();await page.locator('main[data-account-screen="family"]').waitFor();
-   await page.goto(reader+'/account#/ledger');await page.locator('main[data-account-screen="ledger"]').waitFor();await page.getByText('Synthetic expense',{exact:true}).waitFor();
+   await page.goto(reader+'/account#/ledger');await page.locator('main[data-account-screen="ledger"]').waitFor();await page.locator('#ledger').getByTestId('transaction-name').filter({hasText:/^Synthetic expense$/}).waitFor({state:'visible'});
    await page.getByRole('button',{name:'Chiqish',exact:true}).click();await page.waitForURL('**/login');
    await page.goto(reader+'/account');await page.waitForURL('**/auth');
    assert.deepEqual(errors,[]);
