@@ -1,3 +1,3 @@
-import type { Metadata } from 'next'; import './globals.css';
+import type { Metadata } from 'next'; import './globals.css'; import '../shared/ui/design.css';
 export const metadata:Metadata={title:'OYLIK+ | Oylikdan Oylikkacha',description:'Shaxsiy va oilaviy budjet',manifest:'/manifest.webmanifest',robots:{index:false,follow:false}};
 export default function Layout({children}:{children:React.ReactNode}){return <html lang="uz"><body>{children}</body></html>}

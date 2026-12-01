@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';
+const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3000';assert.match(base,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
+async function req(path,body,cookie='',status=200){const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{origin:base,'content-type':'application/json',cookie},...(body===undefined?{}:{body:JSON.stringify(body)})});assert.equal(r.status,status,'Unexpected status '+path);return {data:await r.json(),cookie:r.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ')}}
+async function user(){return (await req('/api/auth/sign-up/email',{name:'Synthetic ledger',email:randomUUID()+'@example.test',password:'Synthetic-test-password-123'})).cookie}
+const a=await user(),b=await user();
+const workspace=(await req('/api/workspaces',{type:'FAMILY'},a)).data.id;
+const date=new Date(Date.now()+5*3600000).toISOString().slice(0,10),payday=new Date(Date.now()+5*86400000+5*3600000).toISOString().slice(0,10);
+const api='/api/smart-finance',url=api+'?workspace='+workspace;
+const read=async(c=a,extra='',status=200)=>(await req(url+extra,undefined,c,status)).data;
+const write=async(body,c=a,status=200)=>(await req(api,{workspace,...body},c,status)).data;
+await read(b,'',404);await write({action:'initialize'});const w=(await read()).accounts.find(x=>x.code==='CASH').id;
+const second=await write({action:'account',key:'wallet-two',name:'Second',kind:'WALLET'});const save=await write({action:'account',key:'savings-one',name:'Savings',kind:'SAVINGS'});
+const op=(action,key,amountMinor,extra={})=>({action,key,date,note:'Synthetic operation',walletId:w,amountMinor,...extra});
+const inc=op('income','income-one','1000000');const j=await write(inc);assert.equal((await write(inc)).id,j.id);await write({...inc,amountMinor:'1000001'},a,409);
+const expense=await write(op('expense','expense-one','100000'));await write(op('transfer','transfer-one','200000',{targetId:second.id}));
+await write(op('save','saving-one','300000',{targetId:save.id}));await write(op('borrow','borrow-one','50000'));await write(op('repay','repay-one','20000'));
+let v=await read();assert.equal(v.walletMinor,'630000');assert.equal(v.savingsMinor,'300000');assert.equal(v.debtMinor,'30000');
+for(const x of v.journals)assert.equal(x.postings.reduce((n,p)=>n+BigInt(p.amountMinor),0n),0n);
+await write(op('expense','overdraft-one','100000000'),a,400);await write(op('repay','overpay-one','30001'),a,400);
+const reversal=await write({action:'reverse',key:'reversal-one',journalId:expense.id,date,note:'Correction'});assert.ok(reversal.id);
+await write({action:'reverse',key:'reversal-two',journalId:expense.id,date,note:'Correction'},a,409);
+v=await read();assert.equal(v.walletMinor,'730000');
+await write({action:'cycle',payday,reserveMinor:'100000',dailySpendMinor:'10000'});
+await write({action:'plan',key:'plan-bill-one',name:'Bill',kind:'EXPENSE',date,amountMinor:'30000'});
+v=await read();assert.equal(v.forecast.limitMinor,'120000');
+const sim=await read(a,'&purchaseMinor=100000');assert.equal(sim.purchase.after.limitMinor,'100000');assert.equal((await read()).walletMinor,'730000');
+const preview=await read(a,'&view=legacy');assert.equal(preview.mode,'PREVIEW_ONLY');assert.equal(preview.balanceMinor,'0');
+const invite=(await req('/api/family',{action:'invite',workspace},a)).data.token;await req('/api/family',{action:'accept',token:invite},b);
+await read(b);await write(op('transfer','member-transfer','1000',{targetId:second.id}),b,403);
+await write(op('expense','member-expense','1000'),b);await read(b,'&view=legacy',403);
+await req('/api/family',{action:'leave',workspace},b);await read(b,'',404);
+const audit=(await req('/api/security',undefined,a)).data.events;assert.ok(audit.some(x=>x.action==='V2_JOURNAL_REVERSE'));
+console.log('PASS V2 ledger, idempotency, exact balances, reversal, cycle, simulation, migration preview, member revocation and audit');

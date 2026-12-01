@@ -16,6 +16,9 @@ model User {
  sessions Session[]
  accounts Account[]
  memberships Membership[]
+ twoFactorEnabled Boolean? @default(false)
+ twoFactors TwoFactor[]
+ demoIdentity DemoIdentity?
 }
 model Session {
  id String @id
@@ -74,6 +77,11 @@ model Workspace {
  planned PlannedFlow[]
  invites FamilyInvite[]
  goals SavingsGoal[]
+ financeAccounts FinanceAccount[]
+ financeJournals FinanceJournal[]
+ financeCycle FinanceCycle?
+ financePlans FinancePlan[]
+ financeImport FinanceImport?
 }
 model Membership {
  userId String
@@ -134,4 +142,145 @@ model SavingsGoal {
  name String
  target Int
  saved Int @default(0)
+}
+
+model TwoFactor {
+ id String @id
+ userId String
+ secret String
+ backupCodes String
+ verified Boolean @default(false)
+ failedVerificationCount Int @default(0)
+ lockedUntil DateTime?
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ @@index([userId])
+}
+model DemoIdentity {
+ userId String @id
+ role String
+ birthDate String
+ provider String
+ status String @default("SIMULATED")
+ createdAt DateTime @default(now())
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+}
+model ConsentGrant {
+ id String @id @default(cuid())
+ subjectId String
+ recipientId String
+ scope String
+ policyVersion String
+ revision Int @default(1)
+ status String @default("PENDING")
+ requestedAt DateTime @default(now())
+ acceptedAt DateTime?
+ revokedAt DateTime?
+ expiresAt DateTime
+ @@unique([subjectId,recipientId,scope,revision])
+ @@index([recipientId,status,expiresAt])
+ @@index([subjectId,status,expiresAt])
+}
+model SecurityAudit {
+ id String @id @default(cuid())
+ actorId String
+ action String
+ resourceId String
+ outcome String
+ createdAt DateTime @default(now())
+ @@index([actorId,createdAt])
+}
+model SecurityRateBucket {
+ key String @id
+ count Int
+ expiresAt DateTime
+ @@index([expiresAt])
+}
+
+enum FinanceAccountKind {
+ WALLET
+ SAVINGS
+ INCOME
+ EXPENSE
+ EQUITY
+ LIABILITY
+}
+model FinanceAccount {
+ id String @id @default(cuid())
+ workspaceId String
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ code String
+ label String
+ kind FinanceAccountKind
+ targetMinor BigInt?
+ postings FinancePosting[]
+ @@unique([workspaceId,code])
+ @@index([workspaceId,kind])
+}
+model FinanceJournal {
+ id String @id @default(cuid())
+ workspaceId String
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ actorId String
+ requestKey String
+ fingerprint String
+ sealed Boolean @default(false)
+ category String @default("Boshqa")
+ kind String
+ date String
+ note String
+ createdAt DateTime @default(now())
+ reversalOfId String? @unique
+ reversalOf FinanceJournal? @relation("FinanceReversal",fields:[reversalOfId],references:[id],onDelete:Restrict)
+ reversedBy FinanceJournal? @relation("FinanceReversal")
+ settledPlan FinancePlan? @relation("PlanSettlement")
+ openingImport FinanceImport? @relation("ImportOpening")
+ postings FinancePosting[]
+ @@unique([workspaceId,requestKey])
+ @@index([workspaceId,date])
+}
+model FinancePosting {
+ id String @id @default(cuid())
+ journalId String
+ journal FinanceJournal @relation(fields:[journalId],references:[id],onDelete:Restrict)
+ accountId String
+ account FinanceAccount @relation(fields:[accountId],references:[id],onDelete:Restrict)
+ amountMinor BigInt
+ @@unique([journalId,accountId])
+ @@index([accountId])
+}
+model FinanceCycle {
+ workspaceId String @id
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ payday String
+ reserveMinor BigInt
+ dailySpendMinor BigInt
+}
+model FinancePlan {
+ id String @id @default(cuid())
+ workspaceId String
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ requestKey String
+ name String
+ kind FlowKind
+ date String
+ amountMinor BigInt
+ status String @default("PENDING")
+ settledJournalId String? @unique
+ settledJournal FinanceJournal? @relation("PlanSettlement",fields:[settledJournalId],references:[id],onDelete:Restrict)
+ @@unique([workspaceId,requestKey])
+ @@index([workspaceId,date])
+}
+
+model FinanceImport {
+ workspaceId String @id
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ sourceHash String
+ openingMinor BigInt
+ legacyGoalClaimsMinor BigInt
+ entryCount Int
+ planCount Int
+ goalCount Int
+ openingJournalId String? @unique
+ openingJournal FinanceJournal? @relation("ImportOpening",fields:[openingJournalId],references:[id],onDelete:Restrict)
+ createdAt DateTime @default(now())
 }

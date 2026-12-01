@@ -1,0 +1,9 @@
+{
+  "appId": "uz.oylikplus.demo",
+  "appName": "OYLIK+ Demo",
+  "webDir": "../out",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  }
+}
