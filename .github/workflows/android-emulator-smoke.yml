@@ -22,13 +22,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: OYLIK-plus-1.0.0-rc.2-android
-          run-id: '46763807377'
+          run-id: '46765672499'
           github-token: ${{ github.token }}
           path: verified-android
       - name: Verify source and APK digest
         shell: bash
         run: |
-          test "$(cat verified-android/SOURCE-COMMIT.txt)" = e36e86766826570dd3835e2b87f4ce26a43b9eb9
+          test "$(cat verified-android/SOURCE-COMMIT.txt)" = e3910a5b773ce9cd7ef79a3911572a6f4febf2f4
           (cd verified-android && sha256sum -c SHA256SUMS.txt)
           test -s verified-android/OYLIK-plus-1.0.0-rc.2-demo-debug.apk
       - uses: actions/setup-java@v4
@@ -52,6 +52,10 @@ jobs:
           find "$ANDROID_HOME/emulator" -type f \( -name 'libandroid-emu-tracing.so' -o -name 'libQt6CoreAndroidEmu.so*' -o -name 'libtcmalloc_minimal.so*' \) > emulator-evidence/sdk-bundled-libraries.txt
           ldconfig -p | grep -F 'libpulse.so.0' | tee emulator-evidence/host-pulse-library.txt
           "$ANDROID_HOME/emulator/emulator" -version 2>&1 | tee emulator-evidence/emulator-version.txt
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 | tee emulator-evidence/accel-check.txt
       - name: Native offline launch and navigation
         shell: bash

@@ -56,7 +56,7 @@ def tap(root,label):
     assert point, "Missing control: "+label
     adb("shell","input","tap",str(point[0]),str(point[1]))
 
-result={"sourceCommit":"e36e86766826570dd3835e2b87f4ce26a43b9eb9","artifactRun":46763807377,"package":package,"device":"Android API 35 emulator","physicalDeviceTest":False,"checks":[]}
+result={"sourceCommit":"e3910a5b773ce9cd7ef79a3911572a6f4febf2f4","artifactRun":46765672499,"package":package,"device":"Android API 35 emulator","physicalDeviceTest":False,"checks":[]}
 try:
     airplane=adb("shell","settings","get","global","airplane_mode_on").decode().strip()
     assert airplane=="1", "Airplane mode not enabled"
