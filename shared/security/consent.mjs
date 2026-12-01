@@ -1,6 +1,6 @@
 import {isCivilDate,tashkentDate} from '../dates.mjs';
 export const POLICY_VERSION='student-demo-v1';
-export const CONSENT_SCOPES=Object.freeze(['finance.summary.read','student.risk.read']);
+export const CONSENT_SCOPES=Object.freeze(['finance.summary.read','student.risk.read','student.notification.read']);
 export function ageAt(birth,today){
  if(!isCivilDate(birth)||!isCivilDate(today)||birth>today)return null;
  return Number(today.slice(0,4))-Number(birth.slice(0,4))-(today.slice(5)<birth.slice(5)?1:0);

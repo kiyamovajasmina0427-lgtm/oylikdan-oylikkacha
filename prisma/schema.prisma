@@ -284,3 +284,53 @@ model FinanceImport {
  openingJournal FinanceJournal? @relation("ImportOpening",fields:[openingJournalId],references:[id],onDelete:Restrict)
  createdAt DateTime @default(now())
 }
+
+model StudentProtection {
+ userId String @id
+ blockRisk Boolean @default(false)
+ pauseUntil DateTime?
+ notify Boolean @default(false)
+ updatedAt DateTime @updatedAt
+}
+model DemoNotice {
+ id String @id @default(cuid())
+ userId String
+ eventKey String
+ kind String
+ createdAt DateTime @default(now())
+ readAt DateTime?
+ @@unique([userId,eventKey])
+ @@index([userId,createdAt])
+}
+model DemoPayment {
+ id String @id @default(cuid())
+ userId String
+ requestKey String
+ fingerprint String
+ destination String
+ scenario String
+ workspaceId String?
+ amountMinor BigInt
+ feeMinor BigInt
+ tariffVersion String
+ expiresAt DateTime
+ status String @default("QUOTED")
+ billerStatus String @default("NOT_STARTED")
+ settlementStatus String @default("NOT_STARTED")
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ events DemoPaymentJournal[]
+ @@unique([userId,requestKey])
+ @@index([userId,status])
+}
+model DemoPaymentJournal {
+ id String @id @default(cuid())
+ paymentId String
+ payment DemoPayment @relation(fields:[paymentId],references:[id],onDelete:Restrict)
+ phase String
+ customerMinor BigInt
+ clearingMinor BigInt
+ feeMinor BigInt
+ createdAt DateTime @default(now())
+ @@unique([paymentId,phase])
+}

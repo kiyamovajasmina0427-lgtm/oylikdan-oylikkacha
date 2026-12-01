@@ -16,7 +16,7 @@ export async function GET(req:Request){
  const url=new URL(req.url);
  if(url.searchParams.get('view')==='shared'){
   const id=url.searchParams.get('subject'),scope=url.searchParams.get('scope');
-  if(!clean(id)||!clean(scope)||id===userId)return reply({error:'Not found'},404);
+  if(!clean(id)||!clean(scope)||scope==='student.notification.read'||id===userId)return reply({error:'Not found'},404);
   return await prisma.$transaction(async tx=>{
    const [subject,recipient,g]=await Promise.all([
     tx.demoIdentity.findUnique({where:{userId:id}}),
