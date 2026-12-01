@@ -18,6 +18,7 @@ export function isHostedPreview(env){
  try{
   const origin=new URL(env.BETTER_AUTH_URL||''),db=new URL(env.DATABASE_URL||'');
   if(origin.protocol!=='https:'||origin.origin!==env.BETTER_AUTH_URL||origin.username||origin.password||!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(origin.hostname)||origin.hostname.endsWith('.local')||origin.hostname.endsWith('.localhost'))return false;
+  if(origin.hostname==='oylik-plus-s64z.onrender.com')return false;
   if(env.RENDER_EXTERNAL_URL&&env.RENDER_EXTERNAL_URL!==origin.origin)return false;
   if(!['postgres:','postgresql:'].includes(db.protocol)||!db.hostname||!db.username||!db.password||db.pathname!=='/oylik_staging'||db.hash)return false;
   const entries=[...db.searchParams.entries()];
