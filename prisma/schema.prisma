@@ -16,6 +16,9 @@ model User {
  sessions Session[]
  accounts Account[]
  memberships Membership[]
+ twoFactorEnabled Boolean? @default(false)
+ twoFactors TwoFactor[]
+ demoIdentity DemoIdentity?
 }
 model Session {
  id String @id
@@ -134,4 +137,55 @@ model SavingsGoal {
  name String
  target Int
  saved Int @default(0)
+}
+
+model TwoFactor {
+ id String @id
+ userId String
+ secret String
+ backupCodes String
+ verified Boolean @default(false)
+ failedVerificationCount Int @default(0)
+ lockedUntil DateTime?
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ @@index([userId])
+}
+model DemoIdentity {
+ userId String @id
+ role String
+ birthDate String
+ provider String
+ status String @default("SIMULATED")
+ createdAt DateTime @default(now())
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+}
+model ConsentGrant {
+ id String @id @default(cuid())
+ subjectId String
+ recipientId String
+ scope String
+ policyVersion String
+ status String @default("PENDING")
+ requestedAt DateTime @default(now())
+ acceptedAt DateTime?
+ revokedAt DateTime?
+ expiresAt DateTime
+ @@unique([subjectId,recipientId,scope])
+ @@index([recipientId,status,expiresAt])
+ @@index([subjectId,status,expiresAt])
+}
+model SecurityAudit {
+ id String @id @default(cuid())
+ actorId String
+ action String
+ resourceId String
+ outcome String
+ createdAt DateTime @default(now())
+ @@index([actorId,createdAt])
+}
+model SecurityRateBucket {
+ key String @id
+ count Int
+ expiresAt DateTime
+ @@index([expiresAt])
 }

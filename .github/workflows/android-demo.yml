@@ -1,0 +1,86 @@
+name: OYLIK Android demo
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'shared/ui/**'
+      - 'package-lock.json'
+      - '.github/workflows/android-demo.yml'
+permissions:
+  contents: read
+concurrency:
+  group: oylik-android-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      npm_config_registry: https://registry.npmjs.org/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install and export static demo
+        run: npm ci --no-audit --no-fund && node node_modules/next/dist/bin/next build mobile && node scripts/mobile-export-check.mjs
+      - name: Resolve Android dependency lock candidate
+        working-directory: mobile/native
+        run: |
+          if ! test -f package-lock.json; then npm install --package-lock-only --ignore-scripts --no-audit --no-fund; fi
+          node -e 'const l=require("./package-lock.json");for(const p of Object.values(l.packages)){if(p.resolved&&!p.resolved.startsWith("https://registry.npmjs.org/"))throw Error("Unexpected registry")}const s=JSON.stringify(l);for(let i=0;i<s.length;i+=800)console.log("OYLIK_NATIVE_LOCK_CHUNK:"+s.slice(i,i+800));console.log("OYLIK_NATIVE_LOCK_END")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-lockfile-candidate
+          path: mobile/native/package-lock.json
+          retention-days: 2
+          if-no-files-found: error
+      - name: Install locked native packages
+        working-directory: mobile/native
+        run: npm ci --no-audit --no-fund
+      - name: Android SDK 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Generate and sync Android project
+        working-directory: mobile/native
+        run: |
+          npx --no-install cap add android
+          npx --no-install cap sync android
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          path='android/app/src/main/AndroidManifest.xml'
+          ns='http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android',ns)
+          t=ET.parse(path);root=t.getroot()
+          for p in list(root):
+              if p.tag=='uses-permission' and p.get('{'+ns+'}name')=='android.permission.INTERNET':
+                  root.remove(p)
+          app=root.find('application')
+          app.set('{'+ns+'}allowBackup','false')
+          app.set('{'+ns+'}usesCleartextTraffic','false')
+          t.write(path,encoding='utf-8',xml_declaration=True)
+          PY
+      - name: Assemble debug APK
+        working-directory: mobile/native/android
+        run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug
+      - name: Verify debug APK
+        run: |
+          APK=mobile/native/android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -n 8
+          sha256sum "$APK"
+          cp "$APK" OYLIK-plus-demo-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OYLIK-plus-demo-debug
+          path: OYLIK-plus-demo-debug.apk
+          retention-days: 7
+          if-no-files-found: error

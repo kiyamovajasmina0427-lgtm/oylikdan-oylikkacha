@@ -1,0 +1,40 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {ageAt,eligibleStudent,consentExpiry,canRequestConsent,activeConsent,canAcceptConsent,canRevokeConsent,POLICY_VERSION} from '../shared/security/consent.mjs';
+const now=new Date('2026-12-01T12:00:00Z');
+const s={userId:'s',role:'STUDENT',status:'SIMULATED',provider:'ONEID',birthDate:'2006-12-02'};
+const p={userId:'p',role:'SUPPORTER',status:'SIMULATED',provider:'MYID',birthDate:'1986-12-01'};
+const g={subjectId:'s',recipientId:'p',scope:'student.risk.read',policyVersion:POLICY_VERSION,status:'ACTIVE',acceptedAt:now,revokedAt:null,expiresAt:new Date(now.getTime()+1000)};
+const pending={...g,status:'PENDING',acceptedAt:null};
+const cases=[
+['age before birthday',()=>assert.equal(ageAt('2006-12-02','2026-12-01'),19)],
+['age on birthday',()=>assert.equal(ageAt('2006-12-01','2026-12-01'),20)],
+['invalid date',()=>assert.equal(ageAt('2006-02-30','2026-12-01'),null)],
+['future birth',()=>assert.equal(ageAt('2027-01-01','2026-12-01'),null)],
+['adult student eligible',()=>assert.ok(eligibleStudent(s,now))],
+['minor denied',()=>assert.equal(eligibleStudent({...s,birthDate:'2009-12-02'},now),false)],
+['22 denied',()=>assert.equal(eligibleStudent({...s,birthDate:'2004-12-01'},now),false)],
+['unverified denied',()=>assert.equal(eligibleStudent({...s,status:'UNVERIFIED'},now),false)],
+['unsupported provider denied',()=>assert.equal(eligibleStudent({...s,provider:'UNKNOWN'},now),false)],
+['90 day maximum',()=>assert.equal(consentExpiry(s.birthDate,now).getTime(),now.getTime()+90*86400000)],
+['22 birthday cap',()=>assert.equal(consentExpiry('2004-12-02',now).toISOString(),'2026-12-01T19:00:00.000Z')],
+['valid bilateral request',()=>assert.ok(canRequestConsent(s,p,g.scope,now))],
+['self denied',()=>assert.equal(canRequestConsent(s,{...p,userId:'s'},g.scope,now),false)],
+['unknown scope denied',()=>assert.equal(canRequestConsent(s,p,'all',now),false)],
+['unverified supporter denied',()=>assert.equal(canRequestConsent(s,{...p,status:'UNVERIFIED'},g.scope,now),false)],
+['minor supporter denied',()=>assert.equal(canRequestConsent(s,{...p,birthDate:'2010-01-01'},g.scope,now),false)],
+['active directional grant',()=>assert.ok(activeConsent(g,'s','p',g.scope,now))],
+['reverse denied',()=>assert.equal(activeConsent(g,'p','s',g.scope,now),false)],
+['wrong scope denied',()=>assert.equal(activeConsent(g,'s','p','finance.summary.read',now),false)],
+['expiry exact denied',()=>assert.equal(activeConsent(g,'s','p',g.scope,g.expiresAt),false)],
+['revoked denied',()=>assert.equal(activeConsent({...g,revokedAt:now},'s','p',g.scope,now),false)],
+['pending denied',()=>assert.equal(activeConsent(pending,'s','p',g.scope,now),false)],
+['obsolete version denied',()=>assert.equal(activeConsent({...g,policyVersion:'old'},'s','p',g.scope,now),false)],
+['recipient accepts',()=>assert.ok(canAcceptConsent(pending,'p',now))],
+['subject cannot accept',()=>assert.equal(canAcceptConsent(pending,'s',now),false)],
+['outsider cannot accept',()=>assert.equal(canAcceptConsent(pending,'x',now),false)],
+['expired cannot accept',()=>assert.equal(canAcceptConsent(pending,'p',g.expiresAt),false)],
+['subject revokes',()=>assert.ok(canRevokeConsent(g,'s'))],
+['recipient revokes',()=>assert.ok(canRevokeConsent(g,'p'))],
+['outsider cannot revoke',()=>assert.equal(canRevokeConsent(g,'x'),false)],
+['revoked immutable',()=>assert.equal(canRevokeConsent({...g,status:'REVOKED'},'s'),false)]
+];for(const [name,fn] of cases)test(name,fn);
