@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {financialWritesAllowed,isHostedPreview} from '../shared/environment.mjs';
+const local={OYLIK_RUNTIME_MODE:'test',BETTER_AUTH_URL:'http://localhost:3000',DATABASE_URL:'postgresql://test:test@localhost:5432/test'};
+const preview={OYLIK_RUNTIME_MODE:'preview',OYLIK_PREVIEW_ENABLED:'1',BETTER_AUTH_URL:'https://preview.example.org',DATABASE_URL:'postgresql://u:p@db.example.org:5432/oylik_staging?sslmode=require&sslaccept=strict',BETTER_AUTH_SECRET:'0123456789abcdef'.repeat(4),OYLIK_PREVIEW_INVITE:'fedcba9876543210'.repeat(4)};
+test('local isolated editor retains writes',()=>assert.equal(financialWritesAllowed(local),true));
+test('explicit local readonly switch disables writes',()=>assert.equal(financialWritesAllowed({...local,OYLIK_TEST_READ_ONLY:'1'}),false));
+test('hosted preview is readonly even with client-like flags',()=>{assert.equal(isHostedPreview(preview),true);assert.equal(financialWritesAllowed({...preview,OYLIK_TEST_READ_ONLY:'0',OYLIK_ALLOW_WRITES:'1'}),false)});
+test('demo, unknown and production fail closed',()=>{for(const mode of ['demo','production','unknown',undefined])assert.equal(financialWritesAllowed({...local,OYLIK_RUNTIME_MODE:mode}),false);assert.equal(financialWritesAllowed({}),false)});
+test('remote or Render test configuration cannot write',()=>{assert.equal(financialWritesAllowed({...local,RENDER:'true'}),false);assert.equal(financialWritesAllowed({...local,DATABASE_URL:'postgresql://u:p@remote.example.org:5432/test'}),false)});

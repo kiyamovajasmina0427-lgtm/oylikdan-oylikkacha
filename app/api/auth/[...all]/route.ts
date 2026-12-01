@@ -1,1 +1,30 @@
-import {auth} from '../../../../lib/auth'; import {toNextJsHandler} from 'better-auth/next-js'; export const {GET,POST}=toNextJsHandler(auth);
+import {auth} from '../../../../lib/auth';
+import {toNextJsHandler} from 'better-auth/next-js';
+import {allowAccountAuth,isHostedPreview,syntheticPreviewEmail} from '../../../../shared/environment.mjs';
+import {timingSafeEqual} from 'node:crypto';
+import {consumeRate} from '../../../../lib/security-rate';
+const handlers=toNextJsHandler(auth);
+const denied=()=>Response.json({error:'Demo: account API disabled'},{status:403,headers:{'Cache-Control':'no-store'}});
+export async function GET(req:Request){return allowAccountAuth(process.env,req.url,'GET')?handlers.GET(req):denied()}
+export async function POST(req:Request){
+ if(!allowAccountAuth(process.env,req.url,'POST'))return denied();
+ const preview=isHostedPreview(process.env);
+ if(preview&&req.headers.get('origin')!==process.env.BETTER_AUTH_URL)return denied();
+ const path=new URL(req.url).pathname;
+ const body=await req.clone().json().catch(()=>null);
+ const deniedRate=()=>Response.json({error:'Too many test requests'},{status:429,headers:{'Cache-Control':'no-store','Retry-After':'60'}});
+ if(!(await consumeRate('auth-global','test',120)))return deniedRate();
+ if(path.endsWith('/sign-in/email')&&typeof body?.email==='string'&&!(await consumeRate('signin',body.email.trim().toLowerCase().slice(0,254),5)))return deniedRate();
+ if(path.endsWith('/sign-up/email')&&!(await consumeRate('signup','test',20)))return deniedRate();
+ if(path.includes('/two-factor/')&&body?.trustDevice===true)return Response.json({error:'Trusted devices are disabled in test mode'},{status:400,headers:{'Cache-Control':'no-store'}});
+ if(preview&&(path.endsWith('/sign-up/email')||path.endsWith('/sign-in/email'))&&!syntheticPreviewEmail(body?.email))return denied();
+ if(preview&&path.endsWith('/sign-up/email')){
+  const supplied=req.headers.get('x-oylik-preview-invite')||'',expected=process.env.OYLIK_PREVIEW_INVITE||'';
+  if(!/^[a-f0-9]{64}$/.test(supplied)||!timingSafeEqual(Buffer.from(supplied),Buffer.from(expected)))return denied();
+ }
+ if(path.endsWith('/sign-up/email')){
+  const b=await req.clone().json().catch(()=>null);
+  if(typeof b?.email!=='string'||!b.email.toLowerCase().endsWith('@example.test'))return Response.json({error:'Only synthetic test accounts permitted'},{status:400,headers:{'Cache-Control':'no-store'}});
+ }
+ return handlers.POST(req)
+}

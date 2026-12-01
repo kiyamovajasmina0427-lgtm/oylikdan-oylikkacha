@@ -1,1 +1,1 @@
-import Dashboard from './dashboard'; export default function Page(){return <Dashboard/>}
+import PwaControls from './pwa-controls';import Dashboard from './dashboard';import {accountEnabled} from '../shared/environment.mjs';export const dynamic='force-dynamic';export default function Page(){return <><PwaControls/><div className="public-site-link"><a href="/website">Rasmiy sayt ↗</a></div><Dashboard allowAccount={accountEnabled(process.env)}/></>}

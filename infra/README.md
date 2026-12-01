@@ -1,0 +1,4 @@
+# Environment policy
+Default runtime is demo, all persistent user APIs and account pages disabled. Isolated localhost test mode requires explicit OYLIK_RUNTIME_MODE=test, local test database named test or oylik_test, and exact localhost origin; Render markers deny test mode. No real provider calls. Never deploy this feature branch to the existing main service. Future environments need infrastructure/network enforcement, dedicated secrets, separate databases and external audit.
+
+Local npm run dev and npm start bind to 127.0.0.1 only. start:demo is a Linux hosting command that explicitly sets demo mode and binds to the public service interface; it never runs db push. Use an independently provisioned test/demo database. Do not expose local test mode through a proxy. The active main service is unchanged.
