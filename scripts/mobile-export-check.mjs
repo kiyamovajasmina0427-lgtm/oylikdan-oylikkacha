@@ -4,7 +4,7 @@ import {join} from 'node:path';
 const root='mobile/out';
 assert.ok(existsSync(join(root,'index.html')),'Missing mobile index');
 const html=readFileSync(join(root,'index.html'),'utf8');
-assert.match(html,/OYLIK/);assert.match(html,/DEMO/);
+assert.match(html,/OYLIK/);assert.match(html,/DEMO/);assert.match(html,/Moliyaviy yordamchi/);assert.match(html,/Maoshgacha prognoz/);
 assert.ok(!existsSync(join(root,'api')),'Backend route exported');
 const config=JSON.parse(readFileSync('mobile/native/capacitor.config.json','utf8'));
 assert.equal(config.webDir,'../out');assert.equal(config.server?.url,undefined);

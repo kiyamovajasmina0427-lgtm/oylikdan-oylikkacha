@@ -99,5 +99,9 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/demo-payments)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/protection)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/protection-payment)" = 307
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/demo-admin)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/demo-admin)" = 307
+          curl -fsS http://127.0.0.1:3001/manifest.webmanifest >/dev/null
+          curl -fsS http://127.0.0.1:3001/offline.html >/dev/null
       - name: Verify dependency lock unchanged
         run: git diff --exit-code -- package-lock.json
