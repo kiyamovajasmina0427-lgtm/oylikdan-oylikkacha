@@ -96,11 +96,16 @@ jobs:
           test -s "$ANDROID_AVD_HOME/oylik_api35.ini"
           test -s "$ANDROID_AVD_HOME/oylik_api35.avd/config.ini"
           grep -Fxq oylik_api35 emulator-evidence/avd-list.txt
+          # G1 run 1 had only 5225 MB free, while the default userdata required 7372 MB.
+          sed -i "/^disk.dataPartition.size[[:space:]]*=/d" "$ANDROID_AVD_HOME/oylik_api35.avd/config.ini"
+          printf "\n disk.dataPartition.size=2048M\n" | sed "s/^ //g" >> "$ANDROID_AVD_HOME/oylik_api35.avd/config.ini"
+          grep "^disk.dataPartition.size=2048M$" "$ANDROID_AVD_HOME/oylik_api35.avd/config.ini"
+          df -h "$ANDROID_AVD_HOME"
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -accel-check | tee emulator-evidence/accel-check.txt
           "$ANDROID_HOME/emulator/emulator" -version | tee emulator-evidence/emulator-version.txt
           export ANDROID_SERIAL=emulator-5554
-          "$ANDROID_HOME/emulator/emulator" -avd oylik_api35 -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -accel on -cores 2 -memory 2048 -verbose > emulator-evidence/emulator.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd oylik_api35 -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -accel on -cores 2 -memory 2048 -partition-size 2048 -verbose > emulator-evidence/emulator.log 2>&1 &
           emulator_pid=$!
           df -h "$HOME" "$ANDROID_HOME" | tee emulator-evidence/disk-space.txt
           cleanup() {
