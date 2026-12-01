@@ -1,10 +1,18 @@
 name: OYLIK checks
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: oylik-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     services:
       postgres:
         image: postgres:16
@@ -18,44 +26,82 @@ jobs:
           --health-cmd "pg_isready -U test -d test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgresql://test:test@localhost:5432/test
+      DATABASE_URL: postgresql://test:test@127.0.0.1:5432/test
       BETTER_AUTH_SECRET: ci-only-not-a-production-secret-123456
-      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      TEST_BASE_URL: http://127.0.0.1:3000
       NEXT_TELEMETRY_DISABLED: "1"
       OYLIK_RUNTIME_MODE: test
+      npm_config_registry: https://registry.npmjs.org/
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install
-      - run: npm test
-      - run: npx prisma validate
-      - run: npm run build
-      - run: npm run db:push
-      - name: Run integration tests
+      - name: Resolve missing lockfile (bootstrap only)
+        id: lock
+        shell: bash
         run: |
-          npm start > /tmp/oylik.log 2>&1 &
+          if test -f package-lock.json; then
+            echo 'generated=false' >> "$GITHUB_OUTPUT"
+          else
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            node -e 'const l=require("./package-lock.json"); if(l.lockfileVersion!==3 || l.name!=="oylik-plus" || !l.packages?.[""]) process.exit(1)'
+            echo 'generated=true' >> "$GITHUB_OUTPUT"
+          fi
+          sha256sum package-lock.json
+      - name: Retain generated lockfile for review
+        if: steps.lock.outputs.generated == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: oylik-lockfile-candidate
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Export public dependency metadata for connector review
+        if: steps.lock.outputs.generated == 'true'
+        run: |
+          node --input-type=commonjs -e 'const fs=require("fs");const raw=fs.readFileSync("package-lock.json","utf8");const l=JSON.parse(raw);for(const p of Object.values(l.packages)){if(p.resolved && !p.resolved.startsWith("https://registry.npmjs.org/"))throw Error("Unexpected dependency source")}const s=JSON.stringify(l);for(let i=0;i<s.length;i+=800)console.log("OYLIK_LOCK_CHUNK:"+s.slice(i,i+800));console.log("OYLIK_LOCK_END")'
+      - name: Clean dependency install
+        run: npm ci --no-audit --no-fund
+      - name: Unit tests
+        run: npm test
+      - name: Validate Prisma
+        run: npx --no-install prisma validate
+      - name: Production build
+        run: npm run build
+      - name: Initialize isolated CI database
+        run: npm run db:push
+      - name: HTTP integration tests
+        shell: bash
+        run: |
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > /tmp/oylik.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/oylik.log' EXIT
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; cat /tmp/oylik.log' EXIT
           for i in $(seq 1 40); do
-            if curl -fsS http://localhost:3000/api/health; then break; fi
+            if curl -fsS http://127.0.0.1:3000/api/health; then break; fi
             sleep 2
           done
-          curl -fsS http://localhost:3000/api/health
+          curl -fsS http://127.0.0.1:3000/api/health
           npm run test:integration
       - name: Verify demo access is denied
         env:
           OYLIK_RUNTIME_MODE: demo
+        shell: bash
         run: |
-          npm start > /tmp/oylik-demo.log 2>&1 &
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3001 > /tmp/oylik-demo.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/oylik-demo.log' EXIT
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; cat /tmp/oylik-demo.log' EXIT
           for i in $(seq 1 40); do
-            if curl -fsS http://localhost:3000/api/health; then break; fi
+            if curl -fsS http://127.0.0.1:3001/api/health; then break; fi
             sleep 2
           done
-          curl -fsS http://localhost:3000/api/health
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/auth/sign-up/email -H 'Content-Type: application/json' -d '{}')" = 403
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/finance)" = 401
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/account)" = 307
+          curl -fsS http://127.0.0.1:3001/api/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3001/api/auth/sign-up/email -H 'Content-Type: application/json' -d '{}')" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/finance)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/account)" = 307
+      - name: Verify dependency lock unchanged
+        if: steps.lock.outputs.generated == 'false'
+        run: git diff --exit-code -- package-lock.json
