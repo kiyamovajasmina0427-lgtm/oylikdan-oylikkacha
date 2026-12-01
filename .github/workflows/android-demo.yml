@@ -1,19 +1,16 @@
 name: OYLIK Android demo
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'mobile/**'
-      - 'shared/ui/**'
-      - 'package-lock.json'
-      - '.github/workflows/android-demo.yml'
+  workflow_dispatch:
+  push:
+    branches: ['release/v1.0-demo']
 permissions:
   contents: read
 concurrency:
-  group: oylik-android-${{ github.event.pull_request.number }}
+  group: oylik-android-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   debug:
+    if: github.ref == 'refs/heads/release/v1.0-demo'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

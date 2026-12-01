@@ -4,6 +4,8 @@ import {createHmac} from 'node:crypto';
 export async function consumeRate(group:string,principal:string,limit:number,now=Date.now()){
  const secret=process.env.BETTER_AUTH_SECRET;
  if(!secret)return false;
+ // Bounded opportunistic cleanup; no unbounded scan or separate paid scheduler.
+ await prisma.$executeRaw`DELETE FROM "SecurityRateBucket" WHERE "key" IN (SELECT "key" FROM "SecurityRateBucket" WHERE "expiresAt"<${new Date(now)} ORDER BY "expiresAt" LIMIT 32 FOR UPDATE SKIP LOCKED)`;
  const window=Math.floor(now/60000);
  const key=createHmac('sha256',secret).update(JSON.stringify([group,principal,window])).digest('hex');
  const expiresAt=new Date((window+2)*60000);

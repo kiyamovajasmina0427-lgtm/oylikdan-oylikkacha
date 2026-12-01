@@ -165,12 +165,13 @@ model ConsentGrant {
  recipientId String
  scope String
  policyVersion String
+ revision Int @default(1)
  status String @default("PENDING")
  requestedAt DateTime @default(now())
  acceptedAt DateTime?
  revokedAt DateTime?
  expiresAt DateTime
- @@unique([subjectId,recipientId,scope])
+ @@unique([subjectId,recipientId,scope,revision])
  @@index([recipientId,status,expiresAt])
  @@index([subjectId,status,expiresAt])
 }
