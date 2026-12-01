@@ -15,3 +15,6 @@ Run 46765749790: official launcher reached KVM preflight, but returned exit 11 b
 
 ## Retry 5 diagnosis
 Run 46766797137: host libraries and KVM checks passed. Emulator exited before boot with Unknown AVD name and missing $HOME/.android/avd/oylik_api35.ini. Use explicit ANDROID_AVD_HOME and AVD path, record creation output, verify manager and launcher listings, and require both configuration files before launch. No APK runtime result yet. Build #12 provenance and UI assertions unchanged.
+
+## Retry 6 diagnosis
+Run 46767678276 booted Android API 35 and installed exact Build #12 successfully. The test reached the overview labels but failed the old window focus assertion, before navigation. Use full window and activity dumps, require visible UI nodes owned by the APK package plus independent focused/resumed activity evidence, retry transient focus changes, and preserve screenshots/XML/focus evidence even if the assertion fails. This does not mark native navigation as passed.

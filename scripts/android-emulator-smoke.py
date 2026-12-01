@@ -36,11 +36,19 @@ def snapshot(name, required, forbidden=()):
             last = adb("shell", "cat", "/sdcard/oylik-window.xml")
             root = ET.fromstring(last)
             if all(find(root,s) for s in required) and not any(find(root,s) for s in forbidden):
-                focus = adb("shell","dumpsys","window","windows").decode(errors="replace")
-                assert any(package in line for line in focus.splitlines() if "mCurrentFocus" in line or "mFocusedApp" in line), "App not foreground"
+                # Android 35 window focus fields vary by dumpsys subcommand.
+                # Require matching visible app UI and independent resumed/focused activity evidence.
+                focus = adb("shell","dumpsys","window").decode(errors="replace")
+                activities = adb("shell","dumpsys","activity","activities").decode(errors="replace")
+                focus_lines = [line for line in focus.splitlines() if "mCurrentFocus=" in line or "mFocusedApp=" in line]
+                resumed_lines = [line for line in activities.splitlines() if "topResumedActivity=" in line or "mResumedActivity:" in line or "ResumedActivity:" in line]
+                ui_owned = all(any(label in labels(node) and node.get("package")==package for node in root.iter("node")) for label in required)
+                (report/(name+"-focus.txt")).write_text("\n".join(focus_lines+resumed_lines)+"\n")
                 (report/(name+".xml")).write_bytes(last)
                 (report/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
-                return root
+                if ui_owned and any(package+"/" in line for line in focus_lines+resumed_lines):
+                    return root
+                print("Waiting for app-owned UI and foreground activity", name, flush=True)
         except (subprocess.SubprocessError, ET.ParseError):
             pass
         time.sleep(2)
