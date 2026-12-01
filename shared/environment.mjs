@@ -9,3 +9,32 @@ export function allowTestRequest(env,url){
 }
 
 export function externalProviderAllowed(){return false}
+
+// Hosted preview is opt-in and synthetic-only. Never reuse the production database.
+export function isHostedPreview(env){
+ if(env.OYLIK_RUNTIME_MODE!=='preview'||env.OYLIK_PREVIEW_ENABLED!=='1')return false;
+ const secret=env.BETTER_AUTH_SECRET||'',invite=env.OYLIK_PREVIEW_INVITE||'';
+ if(!/^[a-f0-9]{64}$/.test(secret)||!/^[a-f0-9]{64}$/.test(invite)||secret===invite||new Set(secret).size<8||new Set(invite).size<8)return false;
+ try{
+  const origin=new URL(env.BETTER_AUTH_URL||''),db=new URL(env.DATABASE_URL||'');
+  if(origin.protocol!=='https:'||origin.origin!==env.BETTER_AUTH_URL||origin.username||origin.password||!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(origin.hostname)||origin.hostname.endsWith('.local')||origin.hostname.endsWith('.localhost'))return false;
+  if(env.RENDER_EXTERNAL_URL&&env.RENDER_EXTERNAL_URL!==origin.origin)return false;
+  if(!['postgres:','postgresql:'].includes(db.protocol)||!db.hostname||!db.username||!db.password||db.pathname!=='/oylik_staging'||db.hash)return false;
+  const entries=[...db.searchParams.entries()];
+  return entries.length===2&&db.searchParams.get('sslmode')==='require'&&db.searchParams.get('sslaccept')==='strict';
+ }catch{return false}
+}
+export function accountEnabled(env){return isLocalTest(env)||isHostedPreview(env)}
+function previewURL(env,url){
+ if(!isHostedPreview(env))return null;
+ try{const u=new URL(url);return u.origin===env.BETTER_AUTH_URL&&!u.username&&!u.password?u:null}catch{return null}
+}
+const previewDataPaths=new Set(['/api/finance','/api/workspaces','/api/family','/api/assistant']);
+export function allowAccountRequest(env,url){return allowTestRequest(env,url)||previewDataPaths.has(previewURL(env,url)?.pathname)}
+const previewAuthPost=new Set(['/api/auth/sign-up/email','/api/auth/sign-in/email','/api/auth/sign-out','/api/auth/two-factor/verify-totp','/api/auth/two-factor/verify-backup-code']);
+export function allowAccountAuth(env,url,method){
+ if(allowTestRequest(env,url))return true;
+ const u=previewURL(env,url);
+ return !!u&&(method==='GET'?u.pathname==='/api/auth/get-session':method==='POST'&&previewAuthPost.has(u.pathname));
+}
+export function syntheticPreviewEmail(value){return typeof value==='string'&&/^[a-z0-9][a-z0-9._+-]{0,63}@example\.test$/i.test(value)}

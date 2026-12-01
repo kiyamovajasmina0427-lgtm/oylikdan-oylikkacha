@@ -1,0 +1,7 @@
+# Hosted account preview — candidate only
+This change removes the local-only restriction for a separately configured HTTPS synthetic preview, not for production. Existing local test and public demo behavior is preserved. No real personal data, money movement, external AI, student identity, admin or payment endpoints are enabled in preview.
+- Provision a separate staging service and PostgreSQL database named oylik_staging with TLS and certificate verification. Do not reuse the live DB. Configure the environment as in .env.example. Use independently generated 32-byte hex secrets. Provide the invite only to approved testers through a secure channel.
+- Apply reviewed schema and invariant SQL to a fresh staging database. Never run db push against the live database.
+- Exact HTTPS origin checks fail closed; no forwarded-header trust bypass. Verify actual reverse proxy request URL behavior before release.
+- Registration is invitation-gated and accepts synthetic example.test addresses. Existing local integration does not require an invite. Login and sessions persist in staging. Legacy budgeting API, family and local-rule assistant only. Production registration, email verification/reset, real consent, device trust, online Android API, full data protection review and new signed builds remain blocked.
+- No deployment, main merge, provider enablement or real-account release authorized by this change. Unit configuration tests are included; hosted HTTPS E2E and DB integration must be run against the separate service before use.

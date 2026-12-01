@@ -1,1 +1,1 @@
-import {redirect} from 'next/navigation';import {isLocalTest} from '../../shared/environment.mjs';import Auth from './form';export const dynamic='force-dynamic';export default function AuthPage(){if(!isLocalTest(process.env))redirect('/');return <Auth/>}
+import {redirect} from 'next/navigation';import {accountEnabled,isHostedPreview} from '../../shared/environment.mjs';import Auth from './form';export const dynamic='force-dynamic';export default function AuthPage(){if(!accountEnabled(process.env))redirect('/');return <Auth preview={isHostedPreview(process.env)}/>}

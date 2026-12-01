@@ -1,18 +1,18 @@
 import {auth} from './auth';import {prisma} from './db';
-import {allowTestRequest} from '../shared/environment.mjs';import {tashkentDate,isCivilDate} from '../shared/dates.mjs';
+import {allowAccountRequest,accountEnabled,syntheticPreviewEmail} from '../shared/environment.mjs';import {tashkentDate,isCivilDate} from '../shared/dates.mjs';
 import {isLocalTest} from '../shared/environment.mjs';
 import {IDLE_MS,HARD_MS,sessionUsable} from '../shared/security/session-policy.mjs';
 import {consumeRate} from './security-rate';
 export async function checkedSession(headers:Headers){
- if(!isLocalTest(process.env))return null;
- const s=await auth.api.getSession({headers});if(!s)return null;
+ if(!accountEnabled(process.env))return null;
+ const s=await auth.api.getSession({headers});if(!s||(!isLocalTest(process.env)&&!syntheticPreviewEmail(s.user.email)))return null;
  const now=new Date();
  const record=await prisma.session.findUnique({where:{id:s.session.id},select:{createdAt:true,updatedAt:true,expiresAt:true}});
  if(!sessionUsable(record,now))return null;
  const changed=await prisma.session.updateMany({where:{id:s.session.id,userId:s.user.id,expiresAt:{gt:now},createdAt:{gt:new Date(now.getTime()-HARD_MS)},updatedAt:{gt:new Date(now.getTime()-IDLE_MS)}},data:{updatedAt:now}});
  return changed.count===1?s:null;
 }
-export async function session(req:Request){if(!allowTestRequest(process.env,req.url))return null;return checkedSession(req.headers)}
+export async function session(req:Request){if(!allowAccountRequest(process.env,req.url))return null;return checkedSession(req.headers)}
 export async function domainRate(userId:string,group:string,limit:number){return consumeRate(group,userId,limit)}
 export function originOK(req:Request){const origin=req.headers.get('origin');const expected=process.env.BETTER_AUTH_URL||process.env.RENDER_EXTERNAL_URL;return !!origin&&(expected?origin===new URL(expected).origin:origin===new URL(req.url).origin)}
 export async function membership(userId:string,workspaceId:string){return prisma.membership.findUnique({where:{userId_workspaceId:{userId,workspaceId}},include:{workspace:true}})}
