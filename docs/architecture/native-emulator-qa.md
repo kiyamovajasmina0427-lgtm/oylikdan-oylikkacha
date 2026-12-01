@@ -3,3 +3,6 @@ This separate draft PR downloads the already audited RC.2 artifact from build #1
 
 ## Emulator startup retry
 Run #1 ended at adb wait-for-device timeout (124), before installing the APK; no application runtime verdict. Retry selects the exact verified Build #11 source, starts adb before launching the emulator on an explicit serial/port, checks acceleration and process liveness, uses bounded boot polling, and captures diagnostic logs on failure. This does not guarantee a runner boot; the emulator log will identify remaining infrastructure blockers. No weakening of application UI assertions.
+
+## Emulator retry 2 diagnosis
+Run 46764908244 confirmed KVM version 12 is installed and usable, but QEMU failed before boot with exit 127 because libpulse.so.0 was absent. The Ubuntu runner now installs explicit audio/graphics/XCB runtime dependencies and checks QEMU linkage with ldd before boot. The verified Build #11 artifact and native UI assertions are unchanged. No deployment or physical device claim.

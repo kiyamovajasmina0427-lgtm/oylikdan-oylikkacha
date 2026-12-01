@@ -40,6 +40,18 @@ jobs:
           packages: 'platform-tools emulator system-images;android-35;google_apis;x86_64'
           log-accepted-android-sdk-licenses: false
           cmdline-tools-version: 12266719
+      - name: Install emulator host libraries and verify dependencies
+        shell: bash
+        run: |
+          mkdir -p emulator-evidence
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libx11-6 libx11-xcb1 libxcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xkb1 libxkbcommon0 libxkbcommon-x11-0 libnss3 libasound2t64 libdrm2 libgbm1
+          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" | tee emulator-evidence/qemu-dependencies.txt
+          if grep -Fq 'not found' emulator-evidence/qemu-dependencies.txt; then
+            echo "::error::Unresolved emulator shared libraries"
+            exit 1
+          fi
+          "$ANDROID_HOME/emulator/emulator" -version | tee emulator-evidence/emulator-version.txt
       - name: Native offline launch and navigation
         shell: bash
         run: |
