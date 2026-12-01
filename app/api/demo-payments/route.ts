@@ -1,0 +1,7 @@
+import {session,originOK,domainRate,fail} from '../../../lib/guard';
+import {paymentRead,paymentWrite,DemoError} from '../../../lib/protection-payment';
+export const dynamic='force-dynamic';
+const reply=(x:unknown)=>Response.json(x,{headers:{'Cache-Control':'no-store'}});
+function error(e:unknown){if(e instanceof DemoError)return fail(e.message,e.status);if(e instanceof RangeError||e instanceof TypeError)return fail('Invalid demo request',400);throw e}
+export async function GET(req:Request){const s=await session(req);if(!s)return fail('Unauthorized',401);if(!await domainRate(s.user.id,'paymentRead',120))return fail('Rate limited',429);try{return reply(await paymentRead(s.user.id))}catch(e){return error(e)}}
+export async function POST(req:Request){const s=await session(req);if(!s)return fail('Unauthorized',401);if(!originOK(req))return fail('Forbidden',403);if(!await domainRate(s.user.id,'paymentWrite',60))return fail('Rate limited',429);const b=await req.json().catch(()=>null);if(!b||typeof b!=='object'||Array.isArray(b))return fail('Invalid request',400);try{return reply(await paymentWrite(s.user.id,b))}catch(e){return error(e)}}
