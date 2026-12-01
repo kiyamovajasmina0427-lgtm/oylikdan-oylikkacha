@@ -29,7 +29,7 @@ try{
    const numbers=async locator=>(await locator.innerText()).replace(/[^0-9]/g,'');
    assert.equal(await numbers(balance),'2200000');assert.equal(await numbers(limit),'129166');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'horizontal overflow '+width);
-   const nav=page.locator(width<=760?'.oy-bottom':'.oy-side nav');assert.ok(await nav.isVisible());
+   const nav=page.locator(width<=760?'.oy-bottom':'.oy-side nav');assert.ok(await nav.isVisible());assert.ok(await nav.locator('a').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height>=44)),'navigation tap target '+width);
    const go=async name=>{await page.locator('a[href="#/'+name+'"]').filter({visible:true}).first().click();await page.locator('[data-screen="'+name+'"]').waitFor()};
    await go('insight');assert.equal(await nav.locator('a[href="#/insight"]').getAttribute('aria-current'),'page');assert.equal(await balance.count(),0);assert.equal(await page.locator('#transactions').count(),0);
    await page.goBack();await page.locator('[data-screen="overview"]').waitFor();assert.equal(await numbers(balance),'2200000');
@@ -60,8 +60,8 @@ try{
    assert.deepEqual(errors,[],'browser errors '+origin+' '+width);console.log('PASS browser '+origin+' '+width+'px UZ/RU, theme, hide, navigation'+(full?', simulator, payment lifecycle, risk deny, premium':''));
   }finally{await context.close()}
  }
- for(const width of [360,390,768,1280])await smoke(base,width,width===390);
- for(const width of [360,1280]){
+ for(const width of [320,360,390,414,768,1280])await smoke(base,width,width===390);
+ for(const width of [320,360,1280]){
   const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'}),page=await ctx.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   try{
@@ -76,7 +76,7 @@ try{
    console.log('PASS website isolation, legal navigation and demo link '+width+'px');
   }finally{await ctx.close()}
  }
- await smoke('http://127.0.0.1:3002',390,true);
+ await smoke('http://127.0.0.1:3002',320);await smoke('http://127.0.0.1:3002',390,true);
  // Chromium's context offline emulation may not affect a service worker's own
  // network fetch. Use a real loopback transport interruption for that assertion.
  let disconnected=false,blockedRoot=0;

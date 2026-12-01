@@ -20,21 +20,21 @@ await setup('/api/finance',{workspace,action:'profile',openingBalance:2000000,re
 await setup('/api/finance',{workspace,action:'entry',kind:'EXPENSE',name:'Synthetic expense',category:'Food',amount:200000,date:today},cookie);
 const browser=await chromium.launch({headless:true});
 try{
- for(const width of [360,1280]){
+ for(const width of [320,360,1280]){
   const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'}),page=await ctx.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   try{
    await page.goto(reader+'/account');await page.waitForURL('**/auth');
    await page.goto(reader+'/login');await page.getByLabel('Test email (@example.test)',{exact:true}).fill(email);await page.getByLabel('Parol',{exact:true}).fill(password);
    await page.getByRole('button',{name:'Davom etish',exact:true}).click();
-   if(width===360){
+   if(width===320){
     await page.waitForURL('**/account/acceptance');
     const confirm=page.getByRole('button',{name:'Tasdiqlash va davom etish'});assert.ok(await confirm.isDisabled());
     await page.getByRole('checkbox').nth(0).check();assert.ok(await confirm.isDisabled());await page.getByRole('checkbox').nth(1).check();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'acceptance overflow');await confirm.click();
    }
    await page.waitForURL('**/account');await page.getByTestId('readonly-cabinet').waitFor();
-   await page.getByTestId('account-balance').waitFor();
+   await page.getByTestId('account-balance').waitFor();assert.ok(await page.locator('nav a').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height>=44)),'cabinet navigation tap target '+width);
    assert.match((await page.getByTestId('account-balance').innerText()).replace(/\D/g,''),/1800000/);
    for(const screen of ['plan','ledger','calendar','radar','goals','intelligence','family','overview']){
     await page.locator('a[href="#/'+screen+'"]').click();
