@@ -1,0 +1,156 @@
+name: G1 connected native Android integration
+on:
+  pull_request:
+    branches: ['feature/package-e-product-rebuild']
+permissions:
+  contents: read
+concurrency:
+  group: g1-native-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  connected:
+    if: github.head_ref == 'feature/g1-connected-native-test' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U test -d test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      OYLIK_RUNTIME_MODE: test
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      BETTER_AUTH_SECRET: ci-only-not-a-production-secret-123456
+      DATABASE_URL: postgresql://test:test@127.0.0.1:5432/test
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build actual backend and isolated database
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          npm run db:push
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 emulator system-images;android-35;google_apis;x86_64'
+          log-accepted-android-sdk-licenses: false
+          cmdline-tools-version: 12266719
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Compile separate debug-only native app
+        run: |
+          gradle --no-daemon -p mobile/connected-test assembleDebug
+          mkdir -p connected-artifact
+          cp mobile/connected-test/app/build/outputs/apk/debug/app-debug.apk connected-artifact/OYLIK-connected-local-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose connected-artifact/OYLIK-connected-local-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging connected-artifact/OYLIK-connected-local-test.apk | tee connected-artifact/APK-badging.txt
+          grep -Fq "name='uz.oylikplus.connectedtest'" connected-artifact/APK-badging.txt
+          git rev-parse HEAD > connected-artifact/SOURCE-COMMIT.txt
+          (cd connected-artifact && sha256sum *.apk > SHA256SUMS.txt)
+      - name: Install emulator host libraries and verify dependencies
+        shell: bash
+        run: |
+          mkdir -p emulator-evidence
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libx11-6 libx11-xcb1 libxcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xkb1 libxkbcommon0 libxkbcommon-x11-0 libnss3 libasound2t64 libdrm2 libgbm1
+          # Raw ldd bypasses the SDK launcher's library search path.
+          # Keep its output for diagnostics; the official launcher is the actual gate.
+          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" > emulator-evidence/qemu-raw-dependencies.txt 2>&1 || true
+          find "$ANDROID_HOME/emulator" -type f \( -name 'libandroid-emu-tracing.so' -o -name 'libQt6CoreAndroidEmu.so*' -o -name 'libtcmalloc_minimal.so*' \) > emulator-evidence/sdk-bundled-libraries.txt
+          ldconfig -p | grep -F 'libpulse.so.0' | tee emulator-evidence/host-pulse-library.txt
+          "$ANDROID_HOME/emulator/emulator" -version 2>&1 | tee emulator-evidence/emulator-version.txt
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 | tee emulator-evidence/accel-check.txt
+      - name: Native connected login and persistence
+        shell: bash
+        run: |
+          mkdir -p emulator-evidence
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd --force --name oylik_api35 --package 'system-images;android-35;google_apis;x86_64' --path "$ANDROID_AVD_HOME/oylik_api35.avd" 2>&1 | tee emulator-evidence/avd-create.txt
+          avdmanager list avd | tee emulator-evidence/avd-manager-list.txt
+          "$ANDROID_HOME/emulator/emulator" -list-avds | tee emulator-evidence/avd-list.txt
+          test -s "$ANDROID_AVD_HOME/oylik_api35.ini"
+          test -s "$ANDROID_AVD_HOME/oylik_api35.avd/config.ini"
+          grep -Fxq oylik_api35 emulator-evidence/avd-list.txt
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -accel-check | tee emulator-evidence/accel-check.txt
+          "$ANDROID_HOME/emulator/emulator" -version | tee emulator-evidence/emulator-version.txt
+          export ANDROID_SERIAL=emulator-5554
+          "$ANDROID_HOME/emulator/emulator" -avd oylik_api35 -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -accel on -cores 2 -memory 2048 -verbose > emulator-evidence/emulator.log 2>&1 &
+          emulator_pid=$!
+          df -h "$HOME" "$ANDROID_HOME" | tee emulator-evidence/disk-space.txt
+          cleanup() {
+            status="$1"
+            adb devices -l > emulator-evidence/adb-devices.txt 2>&1 || true
+            if [ "$status" -ne 0 ]; then
+              echo "::error::Native smoke failed (exit $status); emulator startup log follows"
+              tail -n 180 emulator-evidence/emulator.log || true
+              cat emulator-evidence/adb-devices.txt || true
+            fi
+            timeout 10 adb emu kill >/dev/null 2>&1 || true
+            kill "$emulator_pid" 2>/dev/null || true
+          }
+          trap 'cleanup "$?"' EXIT
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > /tmp/g1-server.log 2>&1 &
+          server_pid=$!
+          trap 'status=$?; kill "$server_pid" 2>/dev/null || true; cleanup "$status"' EXIT
+          for i in $(seq 1 50); do if curl -fsS http://127.0.0.1:3000/api/health; then break; fi; sleep 2; done
+          curl -fsS http://127.0.0.1:3000/api/health
+          booted=0
+          for i in $(seq 1 120); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              echo "::error::Emulator exited before boot"
+              exit 1
+            fi
+            if [ "$(timeout 5 adb get-state 2>/dev/null || true)" = device ]; then
+              if [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then booted=1; break; fi
+            fi
+            if [ $((i % 10)) -eq 0 ]; then adb devices -l; fi
+            sleep 3
+          done
+          test "$booted" = 1 || { echo "::error::Emulator boot deadline reached"; exit 1; }
+          adb shell input keyevent 82
+          adb shell getprop ro.build.version.sdk | tee emulator-evidence/api-level.txt
+          adb shell wm size 1080x2160
+          adb shell wm density 440
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb reverse tcp:3000 tcp:3000
+          adb install connected-artifact/OYLIK-connected-local-test.apk
+          adb logcat -c
+          python3 scripts/g1-connected-native-smoke.py emulator-evidence
+      - name: Upload connected test evidence and APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: G1-connected-local-test-evidence
+          path: |
+            emulator-evidence/
+            connected-artifact/
+          if-no-files-found: warn
+          retention-days: 14

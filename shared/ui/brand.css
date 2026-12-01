@@ -1,0 +1,8 @@
+/* F4 provisional identity. Local vector geometry; no third-party assets. */
+:root{--oy-brand-primary:#065f46;--oy-brand-dark:#083c31;--oy-brand-accent:#047857;--oy-surface:#f5f8f7;--oy-ink:#112b29;--oy-radius-card:20px;--oy-focus:#047857;--oy-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.oy-app,.site,.account{font-family:var(--oy-font)}
+.oy-brand,.site .site-brand,.account .brand{letter-spacing:-.045em;font-weight:800;line-height:1.1}
+.oy-brand,.site .site-brand{display:inline-flex;align-items:center;gap:0;white-space:nowrap}
+.oy-brand:before,.site .site-brand:before{content:"";width:22px;height:22px;margin-right:8px;flex:0 0 22px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' fill-rule='evenodd' d='M12 2 22 12 12 22 2 12Zm0 5-5 5 5 5 5-5Z'/%3E%3Cpath fill='black' d='M11 9h2v6h-2zM9 11h6v2H9z'/%3E%3C/svg%3E") center/contain no-repeat}
+.oy-brand:before{color:#6ee7b7}.site .site-brand:before{color:var(--oy-brand-primary)}
+.oy-app :focus-visible,.site :focus-visible,.account :focus-visible{outline-offset:3px}
