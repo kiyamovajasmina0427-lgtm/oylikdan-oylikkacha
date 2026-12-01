@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, 'feature/package-e-product-rebuild']
 permissions:
   contents: read
 concurrency:
@@ -103,6 +103,19 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/oylik-browser" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
           node "$RUNNER_TEMP/oylik-browser/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Authenticated cabinet browser E2E
+        shell: bash
+        run: |
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > /tmp/oylik-ui-editor.log 2>&1 &
+          editor=$!
+          BETTER_AUTH_URL=http://127.0.0.1:3004 OYLIK_TEST_READ_ONLY=1 node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3004 > /tmp/oylik-ui-reader.log 2>&1 &
+          reader=$!
+          trap 'kill "$editor" "$reader" 2>/dev/null || true; wait "$editor" "$reader" 2>/dev/null || true; cat /tmp/oylik-ui-editor.log /tmp/oylik-ui-reader.log' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:3000/api/health && curl -fsS http://127.0.0.1:3004/api/health; then break; fi
+            sleep 2
+          done
+          OYLIK_PLAYWRIGHT_MODULE="$RUNNER_TEMP/oylik-browser/node_modules/playwright/index.mjs" node scripts/account-browser-e2e.mjs
       - name: Verify demo access is denied
         env:
           OYLIK_RUNTIME_MODE: demo
