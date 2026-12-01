@@ -1,0 +1,2 @@
+# F7: exact RC.3 native QA
+Reuse the successful E emulator #7 infrastructure and foreground/package checks, now bound to F6 Android Build #13 run 46769068465, source ffb787f27bfb96fe5f21b4db31a4bab1352a4c08, RC.3 artifact. Verify SHA256SUMS, install APK on Android API 35, confirm airplane mode, overview, separate budget route, return to overview, screenshots/XML/activity evidence. Do not equate earlier RC.2 success with RC.3 success. No native online authentication or physical device claim. Preserve E, main and Render. This branch contains F6 and QA changes only.
