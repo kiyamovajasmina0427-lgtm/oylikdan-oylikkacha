@@ -49,6 +49,12 @@ def fill(label,value,replace=False):
     adb("shell","input","keyevent","4")
     time.sleep(.3)
 
+def setup_pin():
+    wait("PIN kod o‘rnatish")
+    fill("Yangi PIN","583921")
+    fill("PIN kodni takrorlang","583921")
+    tap("PIN kodni saqlash")
+
 def evidence(name,label):
     root=wait(label)
     # Only post-auth synthetic screens; no credential screenshots.
@@ -81,6 +87,7 @@ try:
     fill("Parol",password)
     fill("Parolni takrorlang",password)
     tap("Akkaunt yaratish")
+    setup_pin()
     evidence("01-registered","Joriy balans")
     result["checks"].append("native registration and authenticated backend workspace")
     tap("Budjet")
@@ -98,12 +105,25 @@ try:
     tap("Asosiy")
     evidence("04-balance","1 800 000 so‘m")
     result["checks"].append("native expense persisted and balance recalculated")
+    adb("shell","input","keyevent","KEYCODE_HOME")
+    time.sleep(2)
+    adb("shell","am","start","-W","-n",package+"/.MainActivity")
+    root=wait("Ilova qulflangan")
+    assert not find(root,"Joriy balans"), "Balance visible behind lock"
+    fill("PIN kod","111111")
+    tap("Qulfni ochish")
+    wait("PIN noto‘g‘ri. Qolgan urinishlar: 4")
+    fill("PIN kod","583921")
+    tap("Qulfni ochish")
+    evidence("04b-unlocked","1 800 000 so‘m")
+    result["checks"].append("background lock, incorrect PIN denial and correct PIN unlock")
     tap("Profil")
     tap("Chiqish")
     wait("Tizimga kirish")
     fill("Test email",email)
     fill("Parol",password)
     tap("Kirish")
+    setup_pin()
     evidence("05-relogin","1 800 000 so‘m")
     result["checks"].append("logout, re-login and persisted account balance")
     result["status"]="PASS"
