@@ -190,6 +190,12 @@ export async function protectionWrite(userId:string,b:Record<string,unknown>){
  await tx.demoHelpRequest.update({where:{id:h!.id},data:{status:'CLOSED',closedAt:new Date()}});
  await audit(tx,userId,'DEMO_HELP_CLOSED',h!.id);return {ok:true};
  }
+ if(b.action==='notificationSettings'){
+ if(typeof b.notify!=='boolean')reject(400,'Invalid setting');
+ await tx.studentProtection.upsert({where:{userId},create:{userId,notify:b.notify},update:{notify:b.notify}});
+ if(!b.notify)await tx.demoNotice.deleteMany({where:{userId}});
+ await audit(tx,userId,'DEMO_NOTIFICATION_SETTINGS',userId);return {ok:true};
+ }
  if(b.action==='clearNotices'){
  await tx.demoNotice.deleteMany({where:{userId}});return {ok:true};
  }
@@ -201,6 +207,7 @@ export async function protectionWrite(userId:string,b:Record<string,unknown>){
  if(old?.pauseUntil&&old.pauseUntil>new Date()&&(!pauseUntil||pauseUntil<old.pauseUntil))reject(409,'Pause remains active until expiry');
  const data={blockRisk:b.blockRisk as boolean,notify:b.notify as boolean,pauseUntil};
  await tx.studentProtection.upsert({where:{userId},create:{userId,...data},update:data});
+ if(!data.notify)await tx.demoNotice.deleteMany({where:{userId}});
  await audit(tx,userId,'SELF_PROTECTION_SETTINGS',userId);return {ok:true};
  }
  if(b.action==='readNotice'&&clean(b.id)){
