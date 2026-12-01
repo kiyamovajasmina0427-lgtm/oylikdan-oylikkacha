@@ -1,0 +1,127 @@
+name: OYLIK native emulator smoke
+on:
+  pull_request:
+    branches: ['feature/package-e-product-rebuild']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: oylik-emulator-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  native-smoke:
+    if: github.head_ref == 'feature/e9-native-emulator-qa' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Download exact previously audited Android artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: OYLIK-plus-1.0.0-rc.2-android
+          run-id: '46765672499'
+          github-token: ${{ github.token }}
+          path: verified-android
+      - name: Verify source and APK digest
+        shell: bash
+        run: |
+          test "$(cat verified-android/SOURCE-COMMIT.txt)" = e3910a5b773ce9cd7ef79a3911572a6f4febf2f4
+          (cd verified-android && sha256sum -c SHA256SUMS.txt)
+          test -s verified-android/OYLIK-plus-1.0.0-rc.2-demo-debug.apk
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools emulator system-images;android-35;google_apis;x86_64'
+          log-accepted-android-sdk-licenses: false
+          cmdline-tools-version: 12266719
+      - name: Install emulator host libraries and verify dependencies
+        shell: bash
+        run: |
+          mkdir -p emulator-evidence
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libx11-6 libx11-xcb1 libxcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xkb1 libxkbcommon0 libxkbcommon-x11-0 libnss3 libasound2t64 libdrm2 libgbm1
+          # Raw ldd bypasses the SDK launcher's library search path.
+          # Keep its output for diagnostics; the official launcher is the actual gate.
+          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" > emulator-evidence/qemu-raw-dependencies.txt 2>&1 || true
+          find "$ANDROID_HOME/emulator" -type f \( -name 'libandroid-emu-tracing.so' -o -name 'libQt6CoreAndroidEmu.so*' -o -name 'libtcmalloc_minimal.so*' \) > emulator-evidence/sdk-bundled-libraries.txt
+          ldconfig -p | grep -F 'libpulse.so.0' | tee emulator-evidence/host-pulse-library.txt
+          "$ANDROID_HOME/emulator/emulator" -version 2>&1 | tee emulator-evidence/emulator-version.txt
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 | tee emulator-evidence/accel-check.txt
+      - name: Native offline launch and navigation
+        shell: bash
+        run: |
+          mkdir -p emulator-evidence
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd --force --name oylik_api35 --package 'system-images;android-35;google_apis;x86_64' --path "$ANDROID_AVD_HOME/oylik_api35.avd" 2>&1 | tee emulator-evidence/avd-create.txt
+          avdmanager list avd | tee emulator-evidence/avd-manager-list.txt
+          "$ANDROID_HOME/emulator/emulator" -list-avds | tee emulator-evidence/avd-list.txt
+          test -s "$ANDROID_AVD_HOME/oylik_api35.ini"
+          test -s "$ANDROID_AVD_HOME/oylik_api35.avd/config.ini"
+          grep -Fxq oylik_api35 emulator-evidence/avd-list.txt
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -accel-check | tee emulator-evidence/accel-check.txt
+          "$ANDROID_HOME/emulator/emulator" -version | tee emulator-evidence/emulator-version.txt
+          export ANDROID_SERIAL=emulator-5554
+          "$ANDROID_HOME/emulator/emulator" -avd oylik_api35 -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -accel on -cores 2 -memory 2048 -verbose > emulator-evidence/emulator.log 2>&1 &
+          emulator_pid=$!
+          cleanup() {
+            status=$?
+            adb devices -l > emulator-evidence/adb-devices.txt 2>&1 || true
+            if [ "$status" -ne 0 ]; then
+              echo "::error::Native smoke failed (exit $status); emulator startup log follows"
+              tail -n 180 emulator-evidence/emulator.log || true
+              cat emulator-evidence/adb-devices.txt || true
+            fi
+            timeout 10 adb emu kill >/dev/null 2>&1 || true
+            kill "$emulator_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          booted=0
+          for i in $(seq 1 120); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              echo "::error::Emulator exited before boot"
+              exit 1
+            fi
+            if [ "$(timeout 5 adb get-state 2>/dev/null || true)" = device ]; then
+              if [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then booted=1; break; fi
+            fi
+            if [ $((i % 10)) -eq 0 ]; then adb devices -l; fi
+            sleep 3
+          done
+          test "$booted" = 1 || { echo "::error::Emulator boot deadline reached"; exit 1; }
+          adb shell input keyevent 82
+          adb shell getprop ro.build.version.sdk | tee emulator-evidence/api-level.txt
+          adb shell wm size 1080x2160
+          adb shell wm density 440
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb install verified-android/OYLIK-plus-1.0.0-rc.2-demo-debug.apk
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell cmd connectivity airplane-mode enable
+          test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+          adb logcat -c
+          python3 scripts/android-emulator-smoke.py emulator-evidence
+      - name: Upload emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: OYLIK-RC2-native-emulator-evidence
+          path: emulator-evidence/
+          if-no-files-found: warn
+          retention-days: 14
