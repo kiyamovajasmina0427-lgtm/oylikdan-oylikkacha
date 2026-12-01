@@ -1,0 +1,5 @@
+# OYLIK+ 1.0.0-rc.1 — hakaton uchun offline Android demo
+APK: OYLIK-plus-1.0.0-rc.1-demo-debug.apk. Android telefonga ZIPdan chiqarib, APKni oching; Android ruxsat so‘rasa faqat ishonchli GitHubdan olingan shu fayl uchun o‘rnatishga ruxsat bering, so‘ng bu ruxsatni qayta o‘chiring. Paket uz.oylikplus.demo. Avvalgi demo turli debug imzosi bilan o‘rnatilgan bo‘lsa, yangisi ustiga o‘rnatilmasligi mumkin; eski demo ma’lumotlari kerak bo‘lsa avval saqlang. Bu APK tijoriy reliz emas.
+AAB: OYLIK-plus-1.0.0-rc.1-demo-unsigned.aab. Bevosita telefonga o‘rnatilmaydi. Play Console uchun ishlab chiquvchining reliz imzosi, siyosat va huquqiy tekshiruvlar kerak. AAB imzosiz.
+SHA256SUMS.txt: fayllar nazorat summasi. Windows PowerShell: Get-FileHash .\OYLIK-plus-1.0.0-rc.1-demo-debug.apk -Algorithm SHA256.
+Demo faqat sun’iy qiymatlar, ilova qayta ochilganda ma’lumotlar tiklanishi mumkin; hech qanday real to‘lov, bank kartasi, foydalanuvchi hisobi yoki tarmoq sinxronizatsiyasi yo‘q. Telefonda ochilishini hakatondan avval alohida sinab ko‘ring. Native qurilma sinovi avtomatik brauzer sinovidan farq qiladi. Main va Render v0.9 eski reliz, o‘zgartirilmagan.
