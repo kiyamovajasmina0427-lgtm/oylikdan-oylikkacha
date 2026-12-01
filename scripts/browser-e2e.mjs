@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createServer} from 'node:http';
+import {createServer,request as httpRequest} from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -57,18 +57,41 @@ try{
  }
  for(const width of [360,390,768,1280])await smoke(base,width,width===390);
  await smoke('http://127.0.0.1:3002',390,true);
+ // Chromium's context offline emulation may not affect a service worker's own
+ // network fetch. Use a real loopback transport interruption for that assertion.
+ let disconnected=false,blockedRoot=0;
+ const proxyBase='http://127.0.0.1:3003';
+ const proxy=createServer((req,res)=>{
+  if(disconnected){if(req.url==='/')blockedRoot++;req.socket.destroy();return}
+  const upstream=httpRequest({hostname:'127.0.0.1',port:3001,path:req.url,method:req.method,headers:{...req.headers,host:'127.0.0.1:3001'}},response=>{
+   res.writeHead(response.statusCode??502,response.headers);response.pipe(res)
+  });
+  upstream.on('error',()=>res.destroy());req.on('aborted',()=>upstream.destroy());req.pipe(upstream);
+ });
+ await new Promise((ok,fail)=>{proxy.once('error',fail);proxy.listen(3003,'127.0.0.1',ok)});
  const ctx=await browser.newContext({serviceWorkers:'allow',viewport:{width:390,height:844}}),page=await ctx.newPage();
  try{
- await page.goto(base,{waitUntil:'networkidle'});
+ await page.goto(proxyBase,{waitUntil:'networkidle'});
  await page.evaluate(()=>navigator.serviceWorker.ready);
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  const paths=await page.evaluate(async()=>{const names=await caches.keys(),requests=await Promise.all(names.map(async name=>(await (await caches.open(name)).keys()).map(r=>new URL(r.url).pathname)));return requests.flat()});
  assert.deepEqual(paths,['/offline.html']);
- assert.equal((await page.request.get(base+'/api/demo-admin')).status(),401);
- assert.equal((await page.request.get(base+'/api/smart-finance')).status(),401);
- await ctx.setOffline(true);await page.goto(base,{waitUntil:'domcontentloaded'});await page.getByRole('heading',{name:'Internet aloqasi yo‘q'}).waitFor();
+ assert.equal((await page.request.get(proxyBase+'/api/demo-admin')).status(),401);
+ assert.equal((await page.request.get(proxyBase+'/api/smart-finance')).status(),401);
+ // Separately verify the browser's offline-status UI.
+ await ctx.setOffline(true);
+ await page.getByText('Offline · shaxsiy ma’lumotlar keshlanmaydi',{exact:true}).waitFor();
+ await ctx.setOffline(false);
+ await page.waitForFunction(()=>navigator.onLine);
+ // The proxy destroys all connections, including service-worker-originated fetches.
+ disconnected=true;proxy.closeAllConnections();
+ const fallback=await page.reload({waitUntil:'domcontentloaded'});
+ assert.ok(fallback?.fromServiceWorker(),'Offline response must come from service worker');
+ assert.ok(blockedRoot>0,'Actual root network request must have failed');
+ await page.getByRole('heading',{name:'Internet aloqasi yo‘q'}).waitFor();
  assert.ok(await page.getByText('Shaxsiy ma’lumotlar va to‘lovlar offline saqlanmaydi.',{exact:false}).isVisible());
- await ctx.setOffline(false);await page.getByRole('link',{name:'Qayta urinish'}).click();await page.getByRole('heading',{name:'Moliyaviy nazorat',exact:true}).waitFor();
+ disconnected=false;await page.getByRole('link',{name:'Qayta urinish'}).click();await page.getByRole('heading',{name:'Moliyaviy nazorat',exact:true}).waitFor();
+ const after=await page.evaluate(async()=>{const names=await caches.keys();return (await Promise.all(names.map(async name=>(await (await caches.open(name)).keys()).map(r=>new URL(r.url).pathname)))).flat()});assert.deepEqual(after,['/offline.html']);
  console.log('PASS Chromium PWA service worker, public-only cache, offline fallback and recovery');
- }finally{await ctx.close()}
+ }finally{await ctx.close();proxy.closeAllConnections();await new Promise(ok=>proxy.close(ok))}
 }finally{await browser.close();await new Promise(ok=>server.close(ok))}
