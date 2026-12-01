@@ -2,7 +2,8 @@
 import {useState} from 'react';
 import {somToMinor} from '../money.mjs';
 import {splitMinor} from '../finance/analytics.mjs';
-export function formatMinor(v:string,ru=false){const n=BigInt(v),x=n<0n?-n:n;return (n<0n?'−':'')+new Intl.NumberFormat(ru?'ru-RU':'uz-UZ').format(x/100n)+','+String(x%100n).padStart(2,'0')+(ru?' сум':' so‘m')}
+import {formatMinor} from './amount-format.mjs';
+export {formatMinor};
 export default function Contribution({ru=false,visible=true}:{ru?:boolean;visible?:boolean}){
  const [total,T]=useState('1000000'),[incomes,I]=useState('3000000, 2000000'),[mode,M]=useState('proportional');
  let rows:ReturnType<typeof splitMinor>|null=null;

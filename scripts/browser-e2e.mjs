@@ -22,6 +22,7 @@ try{
  async function smoke(origin,width,full=false){
   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'allow'}),page=await context.newPage(),errors=[];
   page.on('pageerror',err=>errors.push(err.message));
+  page.on('console',msg=>{if(msg.type()==='error'&&/hydration|React error #418|did not match/i.test(msg.text()))console.error('Browser hydration:',msg.text())});
   try{
    await page.goto(origin,{waitUntil:'networkidle'});await page.getByRole('heading',{name:'Moliyaviy nazorat',exact:true}).waitFor();
    const balance=page.getByTestId('demo-balance'),limit=page.getByTestId('demo-daily-limit');

@@ -19,3 +19,11 @@ test('repeat total exact and excludes large expense',()=>{const a=expenseAnalyti
 test('no repeated fact on empty analytics',()=>assert.ok(!explainFinance('expenses',null,expenseAnalytics([],today),null).facts.some(x=>x.label==='REPEAT_TOTAL')));
 test('hackathon initial limit exact',()=>assert.equal(forecastMinor(input).limitMinor,'12916666'));
 test('hackathon purchase limit exact',()=>assert.equal(forecastMinor({...input,balanceMinor:'170000000'}).limitMinor,'8750000'));
+
+import {formatWholeSom,formatMinor} from '../shared/ui/amount-format.mjs';
+test('whole-som deterministic grouping UZ',()=>assert.equal(formatWholeSom(2200000),'2\u00a0200\u00a0000 so‘m'));
+test('whole-som deterministic grouping RU',()=>assert.equal(formatWholeSom(-129166,true),'−129\u00a0166 сум'));
+test('minor exact fractional display',()=>assert.equal(formatMinor('12916666'),'129\u00a0166,66 so‘m'));
+test('minor negative fractional display',()=>assert.equal(formatMinor('-1',true),'−0,01 сум'));
+test('minor display avoids Number rounding',()=>assert.equal(formatMinor('9007199254740993'),'90\u00a0071\u00a0992\u00a0547\u00a0409,93 so‘m'));
+test('whole-som unsafe rejected',()=>assert.throws(()=>formatWholeSom(Number.MAX_SAFE_INTEGER+1)));

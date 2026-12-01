@@ -1,6 +1,7 @@
 'use client';
 import {useState,useEffect} from 'react';
 import {uiLabel} from './locale.mjs';
+import {formatWholeSom} from './amount-format.mjs';
 import FinanceInsight from './finance-insight';
 import {adviceSet} from '../finance/advice.mjs';
 import {rescueMinor} from '../finance/forecast.mjs';
@@ -25,7 +26,7 @@ export default function DemoDashboard({allowAccount=false}:{allowAccount?:boolea
  useEffect(()=>{const update=()=>AN(window.location.hash||'#overview');update();window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update)},[]);
  const [name,N]=useState(''),[amount,A]=useState(''),[kind,K]=useState<Tx['kind']>('expense'),[price,P]=useState(''),[edit,E]=useState(false),[planName,PN]=useState(''),[planDay,PD]=useState('1'),[planAmount,PA]=useState(''),[planKind,PK]=useState<'income'|'expense'>('expense'),[goalName,GN]=useState(''),[goalTarget,GT]=useState(''),[fund,F]=useState(''),[debtInput,DI]=useState(''),[notice,NO]=useState('');
  const t=(uz:string,r:string)=>ru?r:uz;
- const money=(n:number)=>visible?new Intl.NumberFormat(ru?'ru-RU':'uz-UZ').format(n)+' '+t('so‘m','сум'):'••••';
+ const money=(n:number)=>visible?formatWholeSom(n,ru):'••••';
  const s=spaces[mode],expense=s.items.filter(x=>x.kind==='expense').reduce((a,x)=>a+x.amount,0),income=s.income+s.items.filter(x=>x.kind==='income').reduce((a,x)=>a+x.amount,0);
  const savings=s.goals.reduce((a,g)=>a+g.funded,0),balance=income-expense-savings+s.debt,available=balance-s.reserve;
  const input={balanceMinor:legacySomToMinor(balance).toString(),reserveMinor:legacySomToMinor(s.reserve).toString(),dailySpendMinor:'0',today:'2026-12-01',payday:addDays('2026-12-01',s.days),flows:s.plans.map(p=>({date:addDays('2026-12-01',p.day-1),kind:p.kind==='income'?'INCOME':'EXPENSE',amountMinor:legacySomToMinor(p.amount).toString()}))};
