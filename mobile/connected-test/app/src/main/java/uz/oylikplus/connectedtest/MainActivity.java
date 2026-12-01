@@ -26,6 +26,7 @@ public final class MainActivity extends Activity {
  private String workspace="",screen="login";
  private JSONObject finance;
  private boolean busy=false;
+ private boolean demoIdentityReviewed=false,demoPhoneReviewed=false;
  interface Work { void run() throws Exception; }
  @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().setDecorFitsSystemWindows(false);getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);getWindow().getInsetsController().setSystemBarsAppearance(WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);showAuth(false);}
  private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -49,20 +50,51 @@ public final class MainActivity extends Activity {
  private static JSONObject json(Object... kv)throws JSONException{JSONObject j=new JSONObject();for(int i=0;i<kv.length;i+=2)j.put((String)kv[i],kv[i+1]);return j;}
  private void hideKeyboard(){View v=getCurrentFocus();if(v!=null){((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(),0);v.clearFocus();}}
  private void run(Work task,Runnable success){if(busy)return;busy=true;hideKeyboard();status.setText("Server bilan bog‘lanmoqda…");worker.execute(()->{try{task.run();runOnUiThread(()->{busy=false;if(!isFinishing()&&!isDestroyed())success.run();});}catch(Exception e){int code=e instanceof Api.Failure?((Api.Failure)e).status:0;runOnUiThread(()->{busy=false;if(isFinishing()||isDestroyed())return;if(code==401&&!workspace.isEmpty()){api.clear();workspace="";finance=null;showAuth(false);status.setText("Sessiya tugadi. Qayta kiring.");}else status.setText(code==429?"Juda ko‘p urinish. Keyinroq urinib ko‘ring.":code==0?"Serverga ulanib bo‘lmadi yoki javob yaroqsiz.":"So‘rov rad etildi. Ma’lumotlarni tekshiring.");});}});}
+ private void showIdentityOptions(){
+  demoIdentityReviewed=false;demoPhoneReviewed=false;screen="identity";base("Shaxsni tasdiqlash",false);
+  add(body,text("1 / 4  ·  Shaxsni aniqlash",14,GREEN,true),12);
+  add(body,text("OneID va MyID hozir ulanmagan. Haqiqiy identifikatsiya amalga oshirilmaydi.",14,MUTED,false),16);
+  add(body,button("OneID orqali tasdiqlash",()->status.setText("OneID hali ulanmagan. Faqat demo ma’lumotlardan foydalaning."),true),10);
+  add(body,button("MyID orqali tasdiqlash",()->status.setText("MyID hali ulanmagan. Kamera yoki biometrik ma’lumot olinmaydi."),false),10);
+  add(body,button("Demo ma’lumotlar bilan davom etish",()->showPassport(),false),10);
+  add(body,button("Kirish sahifasi",()->showAuth(false),false),0);
+ }
+ private void showPassport(){
+  demoIdentityReviewed=false;demoPhoneReviewed=false;screen="passport";base("Pasport va shaxsiy ma’lumotlar",false);
+  add(body,text("2 / 4  ·  Faqat sun’iy ma’lumotlar. Haqiqiy pasport yoki JSHSHIR kiritmang. Maydonlar serverga yuborilmaydi.",14,MUTED,false),12);
+  EditText first=field("Ism","Demo",InputType.TYPE_CLASS_TEXT),last=field("Familiya","Sinov",InputType.TYPE_CLASS_TEXT),middle=field("Otasining ismi","Demo",InputType.TYPE_CLASS_TEXT);
+  EditText passport=field("Pasport / ID karta seriya va raqami","DEMO00001",InputType.TYPE_CLASS_TEXT),pinfl=field("JSHSHIR (PINFL)","00000000000000",InputType.TYPE_CLASS_NUMBER),birth=field("Tug‘ilgan sana (YYYY-MM-DD)","2000-01-01",InputType.TYPE_CLASS_TEXT);
+  add(body,button("Demo ma’lumotlarni davom ettirish",()->{
+   if(!"Demo".equals(value(first))||!"Sinov".equals(value(last))||!"Demo".equals(value(middle))||!"DEMO00001".equals(value(passport))||!"00000000000000".equals(value(pinfl))||!"2000-01-01".equals(value(birth))){status.setText("Sinovda faqat ko‘rsatilgan sun’iy qiymatlarga ruxsat beriladi.");return;}
+   demoIdentityReviewed=true;showPhone();
+  },true),10);
+  add(body,button("Ortga",()->showIdentityOptions(),false),0);
+ }
+ private void showPhone(){
+  if(!demoIdentityReviewed){showIdentityOptions();return;}
+  demoPhoneReviewed=false;screen="phone";base("Telefon va SMS kodi",false);
+  add(body,text("3 / 4  ·  SMS xizmati ulanmagan. Faqat demo raqam va 000000 kodidan foydalaning.",14,MUTED,false),12);
+  EditText phone=field("Telefon raqami","+998 00 000 00 00",InputType.TYPE_CLASS_PHONE),code=field("SMS tasdiqlash kodi","000000",InputType.TYPE_CLASS_NUMBER);
+  add(body,button("SMS kod yuborish",()->status.setText("SMS provayder ulanmagan. Hech qanday SMS yuborilmadi."),false),10);
+  add(body,button("Demo kodni tasdiqlash",()->{if(!"+998 00 000 00 00".equals(value(phone))||!"000000".equals(value(code))){status.setText("Faqat sun’iy demo raqam va kod ishlatiladi.");return;}demoPhoneReviewed=true;showAuth(true);},true),10);
+  add(body,button("Ortga",()->showPassport(),false),0);
+ }
  private void showAuth(boolean register){
-  screen=register?"register":"login";base(register?"Ro‘yxatdan o‘tish":"Tizimga kirish",false);
+  if(register&&(!demoIdentityReviewed||!demoPhoneReviewed)){showIdentityOptions();return;}
+  if(!register){demoIdentityReviewed=false;demoPhoneReviewed=false;}screen=register?"register":"login";base(register?"Ro‘yxatdan o‘tish":"Tizimga kirish",false);
   add(body,text("Sinov serveri • faqat @example.test akkauntlari. Haqiqiy shaxsiy ma’lumot kiritmang.",14,MUTED,false),16);
-  EditText name=register?field("Ism","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_WORDS):null;
+  if(register)add(body,text("4 / 4  ·  Test akkaunti. Shaxs va telefon haqiqiy tasdiqlanmagan.",14,GREEN,true),12);
+  EditText name=register?field("Ism","Demo Sinov",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_WORDS):null;
   EditText email=field("Test email","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
   EditText pass=field("Parol","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
   EditText again=register?field("Parolni takrorlang","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD):null;
   add(body,button(register?"Akkaunt yaratish":"Kirish",()->{
    String mail=value(email).toLowerCase(Locale.ROOT),pw=pass.getText().toString(),nm=name==null?"":value(name);
-   if(!mail.matches("^[a-z0-9][a-z0-9._+-]{0,63}@example\\.test$")||pw.length()<15||pw.length()>64||(register&&(nm.isEmpty()||nm.length()>100||!pw.equals(again.getText().toString())))){status.setText("Test email va 15–64 belgili mos parol kiriting.");return;}
+   if(!mail.matches("^[a-z0-9][a-z0-9._+-]{0,63}@example\\.test$")||pw.length()<15||pw.length()>64||(register&&(!nm.equals("Demo Sinov")||!pw.equals(again.getText().toString())))){status.setText("Test email va 15–64 belgili mos parol kiriting.");return;}
    pass.setText("");if(again!=null)again.setText("");
-   run(()->{api.clear();try{JSONObject r=api.request(register?"/api/auth/sign-up/email":"/api/auth/sign-in/email",register?json("name",nm,"email",mail,"password",pw):json("email",mail,"password",pw));if(r.optBoolean("twoFactorRedirect"))throw new Api.Failure(403);JSONObject session=api.request("/api/auth/get-session",null);if(!mail.equalsIgnoreCase(session.getJSONObject("user").getString("email")))throw new Api.Failure(401);workspace=api.request("/api/workspaces",json("type","PERSONAL")).getString("id");refresh();}catch(Exception e){workspace="";finance=null;api.clear();throw e;}},()->show("home"));
+   run(()->{api.clear();try{JSONObject r=api.request(register?"/api/auth/sign-up/email":"/api/auth/sign-in/email",register?json("name",nm,"email",mail,"password",pw):json("email",mail,"password",pw));if(r.optBoolean("twoFactorRedirect"))throw new Api.Failure(403);JSONObject session=api.request("/api/auth/get-session",null);if(!mail.equalsIgnoreCase(session.getJSONObject("user").getString("email")))throw new Api.Failure(401);workspace=api.request("/api/workspaces",json("type","PERSONAL")).getString("id");refresh();}catch(Exception e){workspace="";finance=null;api.clear();throw e;}},()->{demoIdentityReviewed=false;demoPhoneReviewed=false;show("home");});
   },true),10);
-  add(body,button(register?"Kirish sahifasi":"Ro‘yxatdan o‘tish",()->showAuth(!register),false),0);
+  add(body,button(register?"Kirish sahifasi":"Ro‘yxatdan o‘tish",()->{if(register)showAuth(false);else showIdentityOptions();},false),0);
  }
  private void refresh()throws Exception{finance=api.request("/api/finance?workspace="+java.net.URLEncoder.encode(workspace,"UTF-8"),null);}
  private String money(long n){return String.format(Locale.US,"%,d",n).replace(',',' ')+" so‘m";}
@@ -81,6 +113,6 @@ public final class MainActivity extends Activity {
    add(body,button("Chiqish",()->run(()->{try{api.request("/api/auth/sign-out",json());}finally{api.clear();workspace="";finance=null;}},()->showAuth(false)),true),0);
   }
  }
- @Override public void onBackPressed(){if(busy)return;if(!workspace.isEmpty()&&!screen.equals("home"))show("home");else if(screen.equals("register"))showAuth(false);else super.onBackPressed();}
+ @Override public void onBackPressed(){if(busy)return;if(!workspace.isEmpty()&&!screen.equals("home"))show("home");else if(screen.equals("register"))showPhone();else if(screen.equals("phone"))showPassport();else if(screen.equals("passport"))showIdentityOptions();else if(screen.equals("identity"))showAuth(false);else super.onBackPressed();}
  @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}
 }

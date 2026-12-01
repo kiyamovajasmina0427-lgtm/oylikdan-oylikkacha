@@ -102,8 +102,9 @@ jobs:
           export ANDROID_SERIAL=emulator-5554
           "$ANDROID_HOME/emulator/emulator" -avd oylik_api35 -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -accel on -cores 2 -memory 2048 -verbose > emulator-evidence/emulator.log 2>&1 &
           emulator_pid=$!
+          df -h "$HOME" "$ANDROID_HOME" | tee emulator-evidence/disk-space.txt
           cleanup() {
-            status=$?
+            status="$1"
             adb devices -l > emulator-evidence/adb-devices.txt 2>&1 || true
             if [ "$status" -ne 0 ]; then
               echo "::error::Native smoke failed (exit $status); emulator startup log follows"
@@ -113,10 +114,10 @@ jobs:
             timeout 10 adb emu kill >/dev/null 2>&1 || true
             kill "$emulator_pid" 2>/dev/null || true
           }
-          trap cleanup EXIT
+          trap 'cleanup "$?"' EXIT
           node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > /tmp/g1-server.log 2>&1 &
           server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true; cleanup' EXIT
+          trap 'status=$?; kill "$server_pid" 2>/dev/null || true; cleanup "$status"' EXIT
           for i in $(seq 1 50); do if curl -fsS http://127.0.0.1:3000/api/health; then break; fi; sleep 2; done
           curl -fsS http://127.0.0.1:3000/api/health
           booted=0
