@@ -320,6 +320,7 @@ model DemoPayment {
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
  events DemoPaymentJournal[]
+ receipts DemoWebhookReceipt[]
  @@unique([userId,requestKey])
  @@index([userId,status])
 }
@@ -333,4 +334,38 @@ model DemoPaymentJournal {
  feeMinor BigInt
  createdAt DateTime @default(now())
  @@unique([paymentId,phase])
+}
+
+model DemoWebhookReceipt {
+ id String @id @default(cuid())
+ paymentId String
+ payment DemoPayment @relation(fields:[paymentId],references:[id],onDelete:Restrict)
+ eventKey String
+ fingerprint String
+ outcome String
+ createdAt DateTime @default(now())
+ @@unique([paymentId,eventKey])
+}
+model DemoSubscription {
+ userId String @id
+ plan String @default("FREE")
+ updatedAt DateTime @updatedAt
+}
+model DemoHelpRequest {
+ id String @id @default(cuid())
+ userId String
+ requestKey String
+ category String
+ amountMinor BigInt
+ status String @default("OPEN")
+ createdAt DateTime @default(now())
+ closedAt DateTime?
+ @@unique([userId,requestKey])
+ @@index([userId,status])
+}
+model DemoLessonProgress {
+ userId String
+ lessonId String
+ completedAt DateTime @default(now())
+ @@id([userId,lessonId])
 }

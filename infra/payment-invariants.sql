@@ -36,4 +36,8 @@ BEGIN
 END $$;
 CREATE CONSTRAINT TRIGGER demo_payment_check AFTER INSERT OR UPDATE ON "DemoPayment" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION oylik_demo_payment_check();
 CREATE CONSTRAINT TRIGGER demo_payment_event_check AFTER INSERT ON "DemoPaymentJournal" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION oylik_demo_payment_check();
+ALTER TABLE "DemoWebhookReceipt" ADD CONSTRAINT demo_webhook_outcome CHECK (outcome IN ('SUCCEEDED','FAILED'));
+CREATE TRIGGER demo_webhook_immutable BEFORE UPDATE OR DELETE ON "DemoWebhookReceipt" FOR EACH ROW EXECUTE FUNCTION oylik_immutable();
+ALTER TABLE "DemoSubscription" ADD CONSTRAINT demo_subscription_plan CHECK (plan IN ('FREE','PREMIUM_DEMO'));
+ALTER TABLE "DemoHelpRequest" ADD CONSTRAINT demo_help_state CHECK ("amountMinor">0 AND "amountMinor"<=100000000 AND (("status"='OPEN' AND "closedAt" IS NULL) OR ("status"='CLOSED' AND "closedAt" IS NOT NULL)));
 COMMIT;
