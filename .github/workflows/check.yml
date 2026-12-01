@@ -69,6 +69,8 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:3000/api/health
+          curl -fsS http://127.0.0.1:3000/login | grep -q 'Tizimga kirish'
+          curl -fsS http://127.0.0.1:3000/register | grep -q 'Ro‘yxatdan o‘tish'
           node scripts/security-slice-check.mjs
           npm run test:integration
           node scripts/security-foundation-integration.mjs
@@ -97,6 +99,8 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3001/api/auth/sign-up/email -H 'Content-Type: application/json' -d '{}')" = 403
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/finance)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/account)" = 307
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/login)" = 307
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/register)" = 307
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/security)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/security)" = 307
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/smart-finance)" = 401
