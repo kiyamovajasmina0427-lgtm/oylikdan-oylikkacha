@@ -1,5 +1,6 @@
 import {Prisma,DemoPayment} from '@prisma/client';
-import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
+import {signDemoEvent,verifyDemoEvent} from '../providers/demo-webhook.mjs';
+import {createHash,createHmac} from 'node:crypto';
 import {prisma} from './db';
 import {parseMinor,checkedMinor} from '../shared/money.mjs';
 import {forecastMinor,type ForecastInput} from '../shared/finance/forecast.mjs';
@@ -73,9 +74,10 @@ async function move(tx:Tx,p:DemoPayment,status:string){
 }
 export async function paymentRead(userId:string){
  return locked(userId,async tx=>{
- const [funds,items,workspaces]=await Promise.all([available(tx,userId),tx.demoPayment.findMany({where:{userId},orderBy:{createdAt:'desc'},take:100}),tx.membership.findMany({where:{userId,role:'OWNER',workspace:{type:'PERSONAL'}},select:{workspace:{select:{id:true,name:true}}},take:50})]);
+ const [funds,items,workspaces]=await Promise.all([available(tx,userId),tx.demoPayment.findMany({where:{userId},orderBy:{createdAt:'desc'},take:1000,include:{events:true,receipts:true}}),tx.membership.findMany({where:{userId,role:'OWNER',workspace:{type:'PERSONAL'}},select:{workspace:{select:{id:true,name:true}}},take:50})]);
  const sums=await tx.demoPaymentJournal.aggregate({where:{payment:{userId}},_sum:{customerMinor:true,clearingMinor:true,feeMinor:true}});
- return {...funds,simulated:true,items:items.map(paymentView),workspaces:workspaces.map(x=>x.workspace),ledgerBalanced:(sums._sum.customerMinor??0n)+(sums._sum.clearingMinor??0n)+(sums._sum.feeMinor??0n)===0n,reconciliation:{scope:'recent-100',unknown:items.filter(x=>x.status==='UNKNOWN').length,succeeded:items.filter(x=>x.status==='SUCCEEDED').length,failed:items.filter(x=>x.status==='FAILED').length,refunded:items.filter(x=>x.status==='REFUNDED').length,heldMinor:funds.heldMinor}};
+ const mismatches=items.filter(p=>{const capture=p.events.find(e=>e.phase==='CAPTURE'),refund=p.events.find(e=>e.phase==='REFUND'),mustCapture=['SUCCEEDED','REFUNDED'].includes(p.status),mustRefund=p.status==='REFUNDED';return !!capture!==mustCapture||!!refund!==mustRefund||p.events.some(e=>{const expected=paymentLegs(str(p.amountMinor),str(p.feeMinor),e.phase);return e.customerMinor!==expected.customerMinor||e.clearingMinor!==expected.clearingMinor||e.feeMinor!==expected.feeMinor})||p.receipts.some(r=>r.outcome!==(p.status==='REFUNDED'?'SUCCEEDED':p.status))}).length;
+ return {...funds,simulated:true,items:items.slice(0,100).map(paymentView),workspaces:workspaces.map(x=>x.workspace),ledgerBalanced:(sums._sum.customerMinor??0n)+(sums._sum.clearingMinor??0n)+(sums._sum.feeMinor??0n)===0n,reconciliation:{scope:'all-demo-payments-up-to-1000',mismatches,receiptCount:items.reduce((n,p)=>n+p.receipts.length,0),unknown:items.filter(x=>x.status==='UNKNOWN').length,succeeded:items.filter(x=>x.status==='SUCCEEDED').length,failed:items.filter(x=>x.status==='FAILED').length,refunded:items.filter(x=>x.status==='REFUNDED').length,heldMinor:funds.heldMinor}};
  });
 }
 export async function paymentWrite(userId:string,b:Record<string,unknown>){
@@ -105,7 +107,7 @@ export async function paymentWrite(userId:string,b:Record<string,unknown>){
  return {payment:paymentView(current),guard:g,blocked:true};
  }
  }
- if(b.action==='refund'&&current.status==='REFUNDED'||b.action==='cancel'&&current.status==='CANCELLED'||b.action==='reconcile'&&current.scenario.startsWith('UNKNOWN')&&['SUCCEEDED','FAILED'].includes(current.status))return {payment:paymentView(current),replayed:true};
+ if(b.action==='refund'&&current.status==='REFUNDED'||b.action==='cancel'&&current.status==='CANCELLED')return {payment:paymentView(current),replayed:true};
  if(b.action==='webhook'||b.action==='reconcile'){
   // No public provider endpoint: server generates and verifies a fixed synthetic event.
   const expected=current.scenario==='UNKNOWN_SUCCESS'?'SUCCEEDED':current.scenario==='UNKNOWN_FAIL'?'FAILED':null;
@@ -114,9 +116,8 @@ export async function paymentWrite(userId:string,b:Record<string,unknown>){
   if(!validKey(key))reject(400,'Invalid event key');
   const event=JSON.stringify(['DEMO_PROVIDER_V1',current.id,key,expected,str(current.amountMinor),str(current.feeMinor)]);
   const secret=process.env.BETTER_AUTH_SECRET;if(!secret)reject(503,'Test signing key unavailable');
-  const signature=createHmac('sha256',secret).update(event).digest();
-  const verified=createHmac('sha256',secret).update(event).digest();
-  if(!timingSafeEqual(signature,verified))reject(403,'Invalid demo signature');
+  const signature=signDemoEvent(secret,event);
+  if(!verifyDemoEvent(secret,event,signature))reject(403,'Invalid demo signature');
   const fingerprint=createHash('sha256').update(event).digest('hex');
   const prior=await tx.demoWebhookReceipt.findUnique({where:{paymentId_eventKey:{paymentId:current.id,eventKey:key as string}}});
   if(prior){if(prior.fingerprint!==fingerprint)reject(409,'Event conflict');return {payment:paymentView(current),replayed:true}}
