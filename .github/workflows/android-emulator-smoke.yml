@@ -22,13 +22,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: OYLIK-plus-1.0.0-rc.2-android
-          run-id: '46762594298'
+          run-id: '46763807377'
           github-token: ${{ github.token }}
           path: verified-android
       - name: Verify source and APK digest
         shell: bash
         run: |
-          test "$(cat verified-android/SOURCE-COMMIT.txt)" = cb49342f4d301fcb1e7125d8d429ca11bff5fc27
+          test "$(cat verified-android/SOURCE-COMMIT.txt)" = e36e86766826570dd3835e2b87f4ce26a43b9eb9
           (cd verified-android && sha256sum -c SHA256SUMS.txt)
           test -s verified-android/OYLIK-plus-1.0.0-rc.2-demo-debug.apk
       - uses: actions/setup-java@v4
@@ -48,17 +48,39 @@ jobs:
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           echo no | avdmanager create avd --force --name oylik_api35 --package 'system-images;android-35;google_apis;x86_64'
-          "$ANDROID_HOME/emulator/emulator" -avd oylik_api35 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -accel on > emulator-evidence/emulator.log 2>&1 &
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -accel-check | tee emulator-evidence/accel-check.txt
+          "$ANDROID_HOME/emulator/emulator" -version | tee emulator-evidence/emulator-version.txt
+          export ANDROID_SERIAL=emulator-5554
+          "$ANDROID_HOME/emulator/emulator" -avd oylik_api35 -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -accel on -cores 2 -memory 2048 -verbose > emulator-evidence/emulator.log 2>&1 &
           emulator_pid=$!
-          trap 'adb emu kill >/dev/null 2>&1 || true; kill "$emulator_pid" 2>/dev/null || true' EXIT
-          timeout 240 adb wait-for-device
+          cleanup() {
+            status=$?
+            adb devices -l > emulator-evidence/adb-devices.txt 2>&1 || true
+            if [ "$status" -ne 0 ]; then
+              echo "::error::Native smoke failed (exit $status); emulator startup log follows"
+              tail -n 180 emulator-evidence/emulator.log || true
+              cat emulator-evidence/adb-devices.txt || true
+            fi
+            timeout 10 adb emu kill >/dev/null 2>&1 || true
+            kill "$emulator_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
           booted=0
-          for i in $(seq 1 90); do
-            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then booted=1; break; fi
-            sleep 2
+          for i in $(seq 1 120); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              echo "::error::Emulator exited before boot"
+              exit 1
+            fi
+            if [ "$(timeout 5 adb get-state 2>/dev/null || true)" = device ]; then
+              if [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then booted=1; break; fi
+            fi
+            if [ $((i % 10)) -eq 0 ]; then adb devices -l; fi
+            sleep 3
           done
-          test "$booted" = 1
+          test "$booted" = 1 || { echo "::error::Emulator boot deadline reached"; exit 1; }
           adb shell input keyevent 82
+          adb shell getprop ro.build.version.sdk | tee emulator-evidence/api-level.txt
           adb shell wm size 1080x2160
           adb shell wm density 440
           adb shell settings put global window_animation_scale 0

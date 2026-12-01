@@ -47,6 +47,18 @@ try{
    }
    await page.goBack();await page.locator('main[data-account-screen="family"]').waitFor();
    await page.goto(reader+'/account#/ledger');await page.locator('main[data-account-screen="ledger"]').waitFor();await page.locator('#ledger').getByTestId('transaction-name').filter({hasText:/^Synthetic expense$/}).waitFor({state:'visible'});
+   if(width===360){
+    await page.getByRole('link',{name:'Mobil sessiya sinovi (LOCAL)',exact:true}).click();
+    await page.waitForURL('**/account/mobile-lab');
+    await page.getByRole('button',{name:'Sinov sessiyasini ochish'}).click();
+    await page.getByTestId('mobile-balance').waitFor();assert.equal((await page.getByTestId('mobile-balance').innerText()).replace(/\D/g,''),'1800000');
+    await page.getByRole('button',{name:'Balansni yangilash'}).click();
+    await page.getByRole('button',{name:'Mobil sessiyani yopish'}).click();
+    assert.equal(await page.getByTestId('mobile-summary').count(),0);
+    await page.getByRole('button',{name:'Sinov sessiyasini ochish'}).waitFor();
+    await page.getByRole('link',{name:'Kabinetga qaytish'}).click();await page.waitForURL('**/account');await page.getByTestId('readonly-cabinet').waitFor();
+    console.log('PASS browser mobile client loopback proof, summary and revoke');
+   }
    await page.getByRole('button',{name:'Chiqish',exact:true}).click();await page.waitForURL('**/login');
    await page.goto(reader+'/account');await page.waitForURL('**/auth');
    assert.deepEqual(errors,[]);
