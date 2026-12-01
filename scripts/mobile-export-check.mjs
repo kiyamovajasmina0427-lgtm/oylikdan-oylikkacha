@@ -14,5 +14,6 @@ for(const path of walk(root).filter(p=>/\.(html|js|json)$/.test(p))){
  const data=readFileSync(path,'utf8');
  assert.ok(!data.includes('ci-only-not-a-production-secret-123456'),'Server fixture secret leaked');
  assert.ok(!data.includes('postgresql://test:test@'),'DB fixture leaked');
+ for(const marker of ['/api/mobile/preview','/account/mobile-lab','OYLIK_MOBILE_PROTOCOL_TEST','Local test origin required','Mobile test request rejected','OYLIK_PREVIEW_INVITE'])assert.ok(!data.includes(marker),'Server-only mobile lab marker in offline export: '+marker+' ('+path+')');
 }
 console.log('PASS isolated static mobile export');

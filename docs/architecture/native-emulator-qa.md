@@ -6,3 +6,6 @@ Run #1 ended at adb wait-for-device timeout (124), before installing the APK; no
 
 ## Emulator retry 2 diagnosis
 Run 46764908244 confirmed KVM version 12 is installed and usable, but QEMU failed before boot with exit 127 because libpulse.so.0 was absent. The Ubuntu runner now installs explicit audio/graphics/XCB runtime dependencies and checks QEMU linkage with ldd before boot. The verified Build #11 artifact and native UI assertions are unchanged. No deployment or physical device claim.
+
+## Retry 3 diagnosis and correction
+Run 46765220986 successfully installed libpulse0 and resolved libpulse.so.0. The raw QEMU ldd gate then reported SDK-specific Qt/AndroidEmu libraries unresolved outside the launcher environment, stopping before native boot. Keep raw linkage and bundled-library inventory as diagnostics only; require the host libpulse lookup, official emulator launcher version, acceleration and actual boot/installation/UI assertions to pass. The SDK-bundled-library explanation is a hypothesis until the launcher succeeds. Integrate the already-tested recovery base without changing the fixed Build #11 artifact or claiming runtime coverage for the newer source.

@@ -46,12 +46,13 @@ jobs:
           mkdir -p emulator-evidence
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libx11-6 libx11-xcb1 libxcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xkb1 libxkbcommon0 libxkbcommon-x11-0 libnss3 libasound2t64 libdrm2 libgbm1
-          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" | tee emulator-evidence/qemu-dependencies.txt
-          if grep -Fq 'not found' emulator-evidence/qemu-dependencies.txt; then
-            echo "::error::Unresolved emulator shared libraries"
-            exit 1
-          fi
-          "$ANDROID_HOME/emulator/emulator" -version | tee emulator-evidence/emulator-version.txt
+          # Raw ldd bypasses the SDK launcher's library search path.
+          # Keep its output for diagnostics; the official launcher is the actual gate.
+          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" > emulator-evidence/qemu-raw-dependencies.txt 2>&1 || true
+          find "$ANDROID_HOME/emulator" -type f \( -name 'libandroid-emu-tracing.so' -o -name 'libQt6CoreAndroidEmu.so*' -o -name 'libtcmalloc_minimal.so*' \) > emulator-evidence/sdk-bundled-libraries.txt
+          ldconfig -p | grep -F 'libpulse.so.0' | tee emulator-evidence/host-pulse-library.txt
+          "$ANDROID_HOME/emulator/emulator" -version 2>&1 | tee emulator-evidence/emulator-version.txt
+          "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 | tee emulator-evidence/accel-check.txt
       - name: Native offline launch and navigation
         shell: bash
         run: |

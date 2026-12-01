@@ -11,7 +11,7 @@ export function createLocalMobileClient(origin,{transport=globalThis.fetch.bind(
   const url=new URL(path,origin);
   if(workspace!==undefined)url.searchParams.set('workspace',workspace);
   const headers={Accept:'application/json',...(body?{'Content-Type':'application/json'}:{}),...(auth?{Authorization:'Bearer '+auth}:{})};
-  const response=await transport(url.href,{method:body?'POST':'GET',headers,credentials,cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',...(body?{body:JSON.stringify(body)}:{})});
+  const response=await transport(url.href,{method:body?'POST':'GET',headers,credentials,cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000),...(body?{body:JSON.stringify(body)}:{})});
   if(!response.ok)throw Object.assign(new Error('Mobile test request rejected'),{status:response.status});
   return response.json()
  }
@@ -36,12 +36,12 @@ export function createLocalMobileClient(origin,{transport=globalThis.fetch.bind(
    if(gen!==generation||!connected())throw Error('Session cancelled');
    if(r?.simulated!==true||r.scope!==scope)throw Error('Invalid response scope');
    return r;
-  }catch(e){if(gen===generation&&e?.status===401)clear();throw e}
+  }catch(e){if(gen===generation)clear();throw e}
  }
  return Object.freeze({
   connect,connected,clear,
-  async list(){const r=await read();if(!Array.isArray(r.workspaces)||r.workspaces.length>100||r.workspaces.some(w=>typeof w?.id!=='string'||w.id.length<1||w.id.length>128||typeof w.name!=='string'||!['PERSONAL','FAMILY'].includes(w.type)||!['OWNER','MEMBER'].includes(w.role)))throw Error('Invalid workspace list');return r.workspaces},
-  async summary(id){if(typeof id!=='string'||id.length<1||id.length>128)throw Error('Invalid workspace');const r=await read(id);if(r.workspace!==id||!Number.isSafeInteger(r.balance)||typeof r.today!=='string'||(r.forecast!==null&&(!Number.isSafeInteger(r.forecast?.limit)||r.forecast.limit<0||!Number.isSafeInteger(r.forecast?.days)||r.forecast.days<0||r.forecast.days>366)))throw Error('Invalid summary');return {workspace:id,balance:r.balance,today:r.today,forecast:r.forecast===null?null:{limit:r.forecast.limit,days:r.forecast.days}}},
+  async list(){const r=await read();if(!Array.isArray(r.workspaces)||r.workspaces.length>100||r.workspaces.some(w=>typeof w?.id!=='string'||w.id.length<1||w.id.length>128||typeof w.name!=='string'||!['PERSONAL','FAMILY'].includes(w.type)||!['OWNER','MEMBER'].includes(w.role))){clear();throw Error('Invalid workspace list')}return r.workspaces},
+  async summary(id){if(typeof id!=='string'||id.length<1||id.length>128)throw Error('Invalid workspace');const r=await read(id);if(r.workspace!==id||!Number.isSafeInteger(r.balance)||typeof r.today!=='string'||(r.forecast!==null&&(!Number.isSafeInteger(r.forecast?.limit)||r.forecast.limit<0||!Number.isSafeInteger(r.forecast?.days)||r.forecast.days<0||r.forecast.days>366))){clear();throw Error('Invalid summary')}return {workspace:id,balance:r.balance,today:r.today,forecast:r.forecast===null?null:{limit:r.forecast.limit,days:r.forecast.days}}},
   async revoke(){const auth=connected()?token:null;clear();if(auth){const r=await request({body:{action:'revoke'},auth});if(r?.revoked!==true)throw Error('Revocation unconfirmed')}}
  })
 }
