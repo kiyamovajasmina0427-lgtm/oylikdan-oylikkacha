@@ -15,6 +15,18 @@ await json(await request(editor,'/api/finance',{workspace,action:'entry',kind:'E
 const login=await request(reader,'/api/auth/sign-in/email',{email,password});assert.equal(login.status,200,await login.clone().text());const cookie=cookies(login);
 const path='/api/finance?workspace='+encodeURIComponent(workspace);
 assert.equal((await request(reader,path)).status,401);
+assert.equal((await request(reader,path,undefined,cookie)).status,401,'No data before acceptance');
+const gated=await request(reader,'/account',undefined,cookie);assert.equal(gated.status,307);assert.match(gated.headers.get('location')||'',/\/account\/acceptance$/);
+assert.equal((await request(reader,'/api/legal')).status,401);
+const notice=await json(await request(reader,'/api/legal',undefined,cookie),200);assert.equal(notice.accepted,false);
+const {version,termsHash,privacyHash}=notice,acceptance={version,termsHash,privacyHash,termsAccepted:true,privacyAcknowledged:true};
+await json(await request(reader,'/api/legal',{...acceptance,version:'old'},cookie),409);
+await json(await request(reader,'/api/legal',{...acceptance,privacyAcknowledged:false},cookie),409);
+await json(await request(reader,'/api/legal',acceptance,cookie,{origin:'https://evil.example'}),403);
+assert.equal((await request(reader,path,undefined,cookie)).status,401);
+const first=await json(await request(reader,'/api/legal',acceptance,cookie),200);assert.equal(first.accepted,true);
+const duplicate=await json(await request(reader,'/api/legal',acceptance,cookie),200);assert.equal(duplicate.acceptedAt,first.acceptedAt);
+assert.equal((await json(await request(reader,'/api/legal',undefined,cookie),200)).accepted,true);
 const before=await json(await request(reader,path,undefined,cookie),200);
 assert.equal(before.balance,1700000);assert.equal(before.forecast.limit,110000);assert.equal(before.entries[0].canDelete,false);
 for(const [url,body] of [['/api/finance',{workspace,action:'entry',kind:'EXPENSE',name:'Must fail',category:'Food',amount:1,date}],['/api/finance',{workspace,action:'deleteEntry',id:before.entries[0].id}],['/api/finance',{workspace,action:'profile',openingBalance:0,reserve:0,payday,dailySpend:0}],['/api/workspaces',{type:'FAMILY'}],['/api/family',{action:'invite',workspace}],['/api/family',{action:'accept',token:'a'.repeat(48)}]])await json(await request(reader,url,body,cookie,{'x-oylik-client':'android','x-oylik-write':'1'}),403);

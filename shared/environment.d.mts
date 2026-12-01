@@ -8,3 +8,4 @@ export function allowAccountRequest(env:Env,url:string):boolean;
 export function allowAccountAuth(env:Env,url:string,method:string):boolean;
 export function syntheticPreviewEmail(value:unknown):boolean;
 export function financialWritesAllowed(env:Env):boolean;
+export function requiresPreviewAcceptance(env:Env):boolean;

@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   android:
-    if: github.head_ref == 'feature/package-d-final-release' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.head_ref == 'feature/package-e-product-rebuild' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -64,8 +64,8 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK" | tee release-android/APK-permissions.txt
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml > release-android/APK-manifest.txt
           python3 scripts/audit-android-demo.py "$APK" "$AAB" release-android
-          cp "$APK" release-android/OYLIK-plus-1.0.0-rc.1-demo-debug.apk
-          cp "$AAB" release-android/OYLIK-plus-1.0.0-rc.1-demo-unsigned.aab
+          cp "$APK" release-android/OYLIK-plus-1.0.0-rc.2-demo-debug.apk
+          cp "$AAB" release-android/OYLIK-plus-1.0.0-rc.2-demo-unsigned.aab
           git diff --exit-code -- package-lock.json mobile/native/package-lock.json
           git rev-parse HEAD > release-android/SOURCE-COMMIT.txt
           cp docs/hackathon/android-install-uz.md release-android/README.txt
@@ -73,7 +73,7 @@ jobs:
       - name: Upload verified Android demo artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: OYLIK-plus-1.0.0-rc.1-android
+          name: OYLIK-plus-1.0.0-rc.2-android
           path: release-android/
           if-no-files-found: error
           retention-days: 14

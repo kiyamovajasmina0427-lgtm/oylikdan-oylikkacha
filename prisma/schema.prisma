@@ -20,6 +20,7 @@ model User {
  twoFactors TwoFactor[]
  demoIdentity DemoIdentity?
  demoAdminGrant DemoAdminGrant?
+ previewAcceptances PreviewAcceptance[]
 }
 model Session {
  id String @id
@@ -376,4 +377,15 @@ model DemoAdminGrant {
  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
  active Boolean @default(false)
  createdAt DateTime @default(now())
+}
+
+// Synthetic preview terms acceptance and separate privacy notice acknowledgment.
+model PreviewAcceptance {
+ userId String
+ version String
+ termsHash String
+ privacyHash String
+ acceptedAt DateTime @default(now())
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ @@id([userId,version])
 }

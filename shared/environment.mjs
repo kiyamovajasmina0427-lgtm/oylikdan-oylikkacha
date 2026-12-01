@@ -29,7 +29,7 @@ function previewURL(env,url){
  if(!isHostedPreview(env))return null;
  try{const u=new URL(url);return u.origin===env.BETTER_AUTH_URL&&!u.username&&!u.password?u:null}catch{return null}
 }
-const previewDataPaths=new Set(['/api/finance','/api/workspaces','/api/family','/api/assistant']);
+const previewDataPaths=new Set(['/api/finance','/api/workspaces','/api/family','/api/assistant','/api/legal']);
 export function allowAccountRequest(env,url){return allowTestRequest(env,url)||previewDataPaths.has(previewURL(env,url)?.pathname)}
 const previewAuthPost=new Set(['/api/auth/sign-up/email','/api/auth/sign-in/email','/api/auth/sign-out','/api/auth/two-factor/verify-totp','/api/auth/two-factor/verify-backup-code']);
 export function allowAccountAuth(env,url,method){
@@ -42,3 +42,5 @@ export function syntheticPreviewEmail(value){return typeof value==='string'&&/^[
 // No client-controlled headers or claims can enable financial writes.
 // The local integration editor remains available; hosted accounts are read-only.
 export function financialWritesAllowed(env){return isLocalTest(env)&&env.OYLIK_TEST_READ_ONLY!=='1'}
+
+export function requiresPreviewAcceptance(env){return accountEnabled(env)&&!financialWritesAllowed(env)}
