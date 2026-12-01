@@ -40,30 +40,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Resolve missing lockfile (bootstrap only)
-        id: lock
-        shell: bash
-        run: |
-          if test -f package-lock.json; then
-            echo 'generated=false' >> "$GITHUB_OUTPUT"
-          else
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-            node -e 'const l=require("./package-lock.json"); if(l.lockfileVersion!==3 || l.name!=="oylik-plus" || !l.packages?.[""]) process.exit(1)'
-            echo 'generated=true' >> "$GITHUB_OUTPUT"
-          fi
-          sha256sum package-lock.json
-      - name: Retain generated lockfile for review
-        if: steps.lock.outputs.generated == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: oylik-lockfile-candidate
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 1
-      - name: Export public dependency metadata for connector review
-        if: steps.lock.outputs.generated == 'true'
-        run: |
-          node --input-type=commonjs -e 'const fs=require("fs");const raw=fs.readFileSync("package-lock.json","utf8");const l=JSON.parse(raw);for(const p of Object.values(l.packages)){if(p.resolved && !p.resolved.startsWith("https://registry.npmjs.org/"))throw Error("Unexpected dependency source")}const s=JSON.stringify(l);for(let i=0;i<s.length;i+=800)console.log("OYLIK_LOCK_CHUNK:"+s.slice(i,i+800));console.log("OYLIK_LOCK_END")'
+      - name: Verify committed dependency lock
+        run: test -f package-lock.json && sha256sum package-lock.json
       - name: Clean dependency install
         run: npm ci --no-audit --no-fund
       - name: Unit tests
@@ -103,5 +81,4 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/finance)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/account)" = 307
       - name: Verify dependency lock unchanged
-        if: steps.lock.outputs.generated == 'false'
         run: git diff --exit-code -- package-lock.json
