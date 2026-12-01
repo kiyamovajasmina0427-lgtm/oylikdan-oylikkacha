@@ -69,8 +69,10 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:3000/api/health
-          curl -fsS http://127.0.0.1:3000/login | grep -q 'Tizimga kirish'
-          curl -fsS http://127.0.0.1:3000/register | grep -q 'Ro‘yxatdan o‘tish'
+          curl -fsS http://127.0.0.1:3000/login -o /tmp/oylik-login.html
+          grep -q 'Tizimga kirish' /tmp/oylik-login.html
+          curl -fsS http://127.0.0.1:3000/register -o /tmp/oylik-register.html
+          grep -q 'Ro‘yxatdan o‘tish' /tmp/oylik-register.html
           node scripts/security-slice-check.mjs
           npm run test:integration
           node scripts/security-foundation-integration.mjs
