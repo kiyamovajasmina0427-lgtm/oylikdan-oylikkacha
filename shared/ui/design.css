@@ -20,3 +20,10 @@
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
 
 .oy-app .oy-bottom a span:last-child{overflow-wrap:anywhere}.oy-app .oy-controls{max-width:100%}.oy-app .oy-hero-meta>div{min-width:0}.oy-app .oy-card select{min-width:0}.oy-app .oy-card form{min-width:0}.oy-app .oy-card h2{overflow-wrap:anywhere}
+
+/* E0: screen routing, focus and independent navigation */
+.oy-app .oy-side nav a[data-active=true]{background:#12634d;box-shadow:inset 3px 0 #6ee7b7}
+.oy-app .oy-bottom a[data-active=true]{background:var(--bg);color:var(--accent);font-weight:750;border-radius:12px}
+.oy-app .oy-back{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;margin:6px 0;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:var(--panel)}
+.oy-app #screen-heading:focus{outline:2px solid var(--accent);outline-offset:4px}
+.oy-app nav.oy-quicklinks{margin-top:12px}
