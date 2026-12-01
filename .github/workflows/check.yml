@@ -76,6 +76,11 @@ jobs:
           node scripts/finance-a2-integration.mjs
           node scripts/ledger-db-invariants.mjs
           node scripts/protection-payment-integration.mjs
+      - name: Install isolated browser test runner
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/oylik-browser" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          node "$RUNNER_TEMP/oylik-browser/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Verify demo access is denied
         env:
           OYLIK_RUNTIME_MODE: demo
@@ -103,5 +108,6 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/demo-admin)" = 307
           curl -fsS http://127.0.0.1:3001/manifest.webmanifest >/dev/null
           curl -fsS http://127.0.0.1:3001/offline.html >/dev/null
+          OYLIK_PLAYWRIGHT_MODULE="$RUNNER_TEMP/oylik-browser/node_modules/playwright/index.mjs" node scripts/browser-e2e.mjs
       - name: Verify dependency lock unchanged
         run: git diff --exit-code -- package-lock.json

@@ -18,3 +18,5 @@
 @media(max-width:760px){.oy-quicklinks{grid-template-columns:repeat(2,minmax(0,1fr))}.oy-app .oy-bottom{grid-template-columns:repeat(5,minmax(0,1fr));padding-inline:4px}.oy-app .oy-bottom a{font-size:10px;min-height:52px}.oy-app .oy-bottom a span:first-child{font-size:20px}.oy-app .oy-main{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}.oy-app .oy-header h1{max-width:100%}.oy-app .oy-hero-meta{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:360px){.oy-app .oy-hero-meta{grid-template-columns:1fr 1fr}.oy-app .oy-form{grid-template-columns:1fr}.oy-app .oy-bottom a{font-size:10px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
+
+.oy-app .oy-bottom a span:last-child{overflow-wrap:anywhere}.oy-app .oy-controls{max-width:100%}.oy-app .oy-hero-meta>div{min-width:0}.oy-app .oy-card select{min-width:0}.oy-app .oy-card form{min-width:0}.oy-app .oy-card h2{overflow-wrap:anywhere}
