@@ -1,0 +1,11 @@
+export const POLICY_VERSION:string;
+export const CONSENT_SCOPES:readonly string[];
+type Identity={userId:string;birthDate:string;role:string;provider:string;status:string};
+type Grant={subjectId:string;recipientId:string;scope:string;policyVersion:string;status:string;acceptedAt:Date|null;revokedAt:Date|null;expiresAt:Date};
+export function ageAt(birth:unknown,today:unknown):number|null;
+export function eligibleStudent(identity:Identity|null,now:Date):boolean;
+export function consentExpiry(birth:string,now:Date):Date;
+export function canRequestConsent(subject:Identity|null,recipient:Identity|null,scope:unknown,now:Date):boolean;
+export function activeConsent(grant:Grant|null,subjectId:string,recipientId:string,scope:string,now:Date):boolean;
+export function canAcceptConsent(grant:Grant|null,actorId:string,now:Date):boolean;
+export function canRevokeConsent(grant:Grant|null,actorId:string):boolean;

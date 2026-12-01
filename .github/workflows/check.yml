@@ -1,10 +1,18 @@
 name: OYLIK checks
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: oylik-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
     services:
       postgres:
         image: postgres:16
@@ -18,28 +26,88 @@ jobs:
           --health-cmd "pg_isready -U test -d test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgresql://test:test@localhost:5432/test
+      DATABASE_URL: postgresql://test:test@127.0.0.1:5432/test
       BETTER_AUTH_SECRET: ci-only-not-a-production-secret-123456
-      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      TEST_BASE_URL: http://127.0.0.1:3000
       NEXT_TELEMETRY_DISABLED: "1"
+      OYLIK_RUNTIME_MODE: test
+      npm_config_registry: https://registry.npmjs.org/
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install
-      - run: npm test
-      - run: npx prisma validate
-      - run: npm run build
-      - run: npm run db:push
-      - name: Run integration tests
+      - name: Verify committed dependency lock
+        run: test -f package-lock.json && sha256sum package-lock.json
+      - name: Clean dependency install
+        run: npm ci --no-audit --no-fund
+      - name: Unit tests
+        run: npm test
+      - name: Validate Prisma
+        run: npx --no-install prisma validate
+      - name: Production build
+        run: npm run build
+      - name: Static mobile export
+        run: node node_modules/next/dist/bin/next build mobile && node scripts/mobile-export-check.mjs
+      - name: Initialize isolated CI database
+        run: npm run db:push
+      - name: Apply ledger database invariant candidate
+        run: npx --no-install prisma db execute --schema prisma/schema.prisma --file infra/ledger-invariants.sql
+      - name: Apply independent payment invariants
+        run: npx --no-install prisma db execute --schema prisma/schema.prisma --file infra/payment-invariants.sql
+      - name: HTTP integration tests
+        shell: bash
         run: |
-          npm start > /tmp/oylik.log 2>&1 &
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > /tmp/oylik.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/oylik.log' EXIT
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; cat /tmp/oylik.log' EXIT
           for i in $(seq 1 40); do
-            if curl -fsS http://localhost:3000/api/health; then break; fi
+            if curl -fsS http://127.0.0.1:3000/api/health; then break; fi
             sleep 2
           done
-          curl -fsS http://localhost:3000/api/health
+          curl -fsS http://127.0.0.1:3000/api/health
+          node scripts/security-slice-check.mjs
           npm run test:integration
+          node scripts/security-foundation-integration.mjs
+          node scripts/smart-finance-integration.mjs
+          node scripts/finance-a2-integration.mjs
+          node scripts/ledger-db-invariants.mjs
+          node scripts/protection-payment-integration.mjs
+      - name: Install isolated browser test runner
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/oylik-browser" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          node "$RUNNER_TEMP/oylik-browser/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Verify demo access is denied
+        env:
+          OYLIK_RUNTIME_MODE: demo
+        shell: bash
+        run: |
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3001 > /tmp/oylik-demo.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; cat /tmp/oylik-demo.log' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:3001/api/health; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:3001/api/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3001/api/auth/sign-up/email -H 'Content-Type: application/json' -d '{}')" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/finance)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/account)" = 307
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/security)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/security)" = 307
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/smart-finance)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/smart-finance)" = 307
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/demo-payments)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/protection)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/protection-payment)" = 307
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/demo-admin)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/demo-admin)" = 307
+          curl -fsS http://127.0.0.1:3001/manifest.webmanifest >/dev/null
+          curl -fsS http://127.0.0.1:3001/offline.html >/dev/null
+          OYLIK_PLAYWRIGHT_MODULE="$RUNNER_TEMP/oylik-browser/node_modules/playwright/index.mjs" node scripts/browser-e2e.mjs
+      - name: Verify dependency lock unchanged
+        run: git diff --exit-code -- package-lock.json
