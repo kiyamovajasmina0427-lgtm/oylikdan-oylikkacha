@@ -22,6 +22,7 @@ jobs:
       BETTER_AUTH_SECRET: ci-only-not-a-production-secret-123456
       BETTER_AUTH_URL: http://localhost:3000
       NEXT_TELEMETRY_DISABLED: "1"
+      OYLIK_RUNTIME_MODE: test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,3 +44,18 @@ jobs:
           done
           curl -fsS http://localhost:3000/api/health
           npm run test:integration
+      - name: Verify demo access is denied
+        env:
+          OYLIK_RUNTIME_MODE: demo
+        run: |
+          npm start > /tmp/oylik-demo.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/oylik-demo.log' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:3000/api/health; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:3000/api/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/auth/sign-up/email -H 'Content-Type: application/json' -d '{}')" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/finance)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/account)" = 307

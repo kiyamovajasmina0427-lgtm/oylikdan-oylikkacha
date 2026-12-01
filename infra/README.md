@@ -1,0 +1,2 @@
+# Environment policy
+Default runtime is demo, all persistent user APIs and account pages disabled. Isolated localhost test mode requires explicit OYLIK_RUNTIME_MODE=test, local test database named test or oylik_test, and exact localhost origin; Render markers deny test mode. No real provider calls. Never deploy this feature branch to the existing main service. Future environments need infrastructure/network enforcement, dedicated secrets, separate databases and external audit.

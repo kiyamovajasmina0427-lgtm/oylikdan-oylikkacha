@@ -1,3 +1,9 @@
+# OYLIK+ v0.10 — Foundation branch
+Do not deploy over v0.9 main. Default public demo is in-memory only; persistent account routes and external providers disabled. Local isolated integration requires OYLIK_RUNTIME_MODE=test, localhost auth URL, and local test or oylik_test database. See docs/architecture/foundation.md. Existing whole-som DB schema remains unchanged. npm test includes legacy and foundation cases. Full dependency lock, build and CI evidence are pending registry access. No real financial services.
+
+---
+Legacy v0.9 notes (historical; superseded in this branch):
+
 # OYLIK+ v0.9
 Shaxsiy va oilaviy budjet yordamchisi. / — ochiq demo (localStorage); /auth — akkaunt; /account — PostgreSQL bilan bog‘langan moliyaviy panel.
 ## Ishga tushirish
