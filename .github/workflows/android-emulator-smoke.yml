@@ -64,7 +64,14 @@ jobs:
           test -c /dev/kvm
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
-          echo no | avdmanager create avd --force --name oylik_api35 --package 'system-images;android-35;google_apis;x86_64'
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd --force --name oylik_api35 --package 'system-images;android-35;google_apis;x86_64' --path "$ANDROID_AVD_HOME/oylik_api35.avd" 2>&1 | tee emulator-evidence/avd-create.txt
+          avdmanager list avd | tee emulator-evidence/avd-manager-list.txt
+          "$ANDROID_HOME/emulator/emulator" -list-avds | tee emulator-evidence/avd-list.txt
+          test -s "$ANDROID_AVD_HOME/oylik_api35.ini"
+          test -s "$ANDROID_AVD_HOME/oylik_api35.avd/config.ini"
+          grep -Fxq oylik_api35 emulator-evidence/avd-list.txt
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -accel-check | tee emulator-evidence/accel-check.txt
           "$ANDROID_HOME/emulator/emulator" -version | tee emulator-evidence/emulator-version.txt

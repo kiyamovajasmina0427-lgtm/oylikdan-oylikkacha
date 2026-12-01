@@ -12,3 +12,6 @@ Run 46765220986 successfully installed libpulse0 and resolved libpulse.so.0. The
 
 ## Retry 4 diagnosis
 Run 46765749790: official launcher reached KVM preflight, but returned exit 11 because /dev/kvm permission was checked before the permission setup in the later boot step. Move the runner-local permission setup before the mandatory accel check. Retarget the current exact Build #12, verified by source and SHA256SUMS. Earlier build-specific notes above describe previous attempts; this retry targets e3910a5. Native test remains required.
+
+## Retry 5 diagnosis
+Run 46766797137: host libraries and KVM checks passed. Emulator exited before boot with Unknown AVD name and missing $HOME/.android/avd/oylik_api35.ini. Use explicit ANDROID_AVD_HOME and AVD path, record creation output, verify manager and launcher listings, and require both configuration files before launch. No APK runtime result yet. Build #12 provenance and UI assertions unchanged.
