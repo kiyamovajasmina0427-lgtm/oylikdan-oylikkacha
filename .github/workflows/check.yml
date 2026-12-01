@@ -50,6 +50,8 @@ jobs:
         run: npx --no-install prisma validate
       - name: Production build
         run: npm run build
+      - name: Static mobile export
+        run: node node_modules/next/dist/bin/next build mobile && node scripts/mobile-export-check.mjs
       - name: Initialize isolated CI database
         run: npm run db:push
       - name: HTTP integration tests
@@ -63,6 +65,7 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:3000/api/health
+          node scripts/security-slice-check.mjs
           npm run test:integration
       - name: Verify demo access is denied
         env:
