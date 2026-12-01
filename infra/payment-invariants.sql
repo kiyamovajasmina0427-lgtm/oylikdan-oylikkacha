@@ -38,13 +38,13 @@ CREATE CONSTRAINT TRIGGER demo_payment_check AFTER INSERT OR UPDATE ON "DemoPaym
 CREATE CONSTRAINT TRIGGER demo_payment_event_check AFTER INSERT ON "DemoPaymentJournal" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION oylik_demo_payment_check();
 ALTER TABLE "DemoWebhookReceipt" ADD CONSTRAINT demo_webhook_outcome CHECK (outcome IN ('SUCCEEDED','FAILED'));
 CREATE UNIQUE INDEX demo_webhook_one_final ON "DemoWebhookReceipt" ("paymentId");
-CREATE FUNCTION oylik_webhook_check() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION oylik_webhook_check() RETURNS trigger LANGUAGE plpgsql AS $oylik_webhook$
 DECLARE p "DemoPayment"%ROWTYPE;
 BEGIN
  SELECT * INTO p FROM "DemoPayment" WHERE id=NEW."paymentId";
  IF NOT FOUND OR (NEW.outcome='SUCCEEDED' AND (p.scenario<>'UNKNOWN_SUCCESS' OR p.status NOT IN ('SUCCEEDED','REFUNDED'))) OR (NEW.outcome='FAILED' AND (p.scenario<>'UNKNOWN_FAIL' OR p.status<>'FAILED')) THEN RAISE EXCEPTION 'webhook outcome mismatch' USING ERRCODE='23514'; END IF;
  RETURN NULL;
-END $;
+END $oylik_webhook$;
 CREATE CONSTRAINT TRIGGER demo_webhook_consistency AFTER INSERT ON "DemoWebhookReceipt" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION oylik_webhook_check();
 CREATE TRIGGER demo_webhook_immutable BEFORE UPDATE OR DELETE ON "DemoWebhookReceipt" FOR EACH ROW EXECUTE FUNCTION oylik_immutable();
 ALTER TABLE "DemoSubscription" ADD CONSTRAINT demo_subscription_plan CHECK (plan IN ('FREE','PREMIUM_DEMO'));
