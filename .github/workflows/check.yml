@@ -73,6 +73,9 @@ jobs:
           grep -q 'Tizimga kirish' /tmp/oylik-login.html
           curl -fsS http://127.0.0.1:3000/register -o /tmp/oylik-register.html
           grep -q 'Ro‘yxatdan o‘tish' /tmp/oylik-register.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/account)" = 307
+          curl -fsS http://127.0.0.1:3000/website -o /tmp/oylik-website.html
+          grep -q 'FINTECH' /tmp/oylik-website.html
           node scripts/security-slice-check.mjs
           npm run test:integration
           node scripts/security-foundation-integration.mjs

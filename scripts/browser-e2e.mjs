@@ -61,6 +61,21 @@ try{
   }finally{await context.close()}
  }
  for(const width of [360,390,768,1280])await smoke(base,width,width===390);
+ for(const width of [360,1280]){
+  const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'}),page=await ctx.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  try{
+   await page.goto(base+'/website',{waitUntil:'networkidle'});
+   await page.getByRole('heading',{name:'Pulingizni bugun emas, ertangi kunni ham o‘ylab boshqaring.'}).waitFor();
+   assert.equal(await page.locator('[data-screen]').count(),0);
+   assert.equal(await page.locator('input').count(),0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'website overflow '+width);
+   await page.getByRole('link',{name:'Sinov maxfiyligi'}).click();await page.getByRole('heading',{name:'Sinov maxfiyligi',exact:true}).waitFor();
+   await page.goBack();await page.getByRole('link',{name:'Interaktiv demo'}).click();await page.locator('[data-screen="overview"]').waitFor();
+   assert.deepEqual(errors,[]);
+   console.log('PASS website isolation, legal navigation and demo link '+width+'px');
+  }finally{await ctx.close()}
+ }
  await smoke('http://127.0.0.1:3002',390,true);
  // Chromium's context offline emulation may not affect a service worker's own
  // network fetch. Use a real loopback transport interruption for that assertion.

@@ -3,3 +3,5 @@
 
 /* Responsive test workspace polish. */
 .account button,.account input,.account select,.accountform button,.accountform input,.accountform select{min-height:44px;border-radius:10px;max-width:100%}.account .primary,.accountform .primary{background:#065f46;color:white}.account :focus-visible{outline:3px solid #047857;outline-offset:3px}.account pre{white-space:pre-wrap;overflow-wrap:anywhere}.accountform>*{min-width:0}@media(max-width:480px){.accountform{grid-template-columns:minmax(0,1fr)!important}.account{overflow-wrap:anywhere}}
+
+.account aside nav a[aria-current=page]{background:#15564a;box-shadow:inset 3px 0 #81e6b2;font-weight:700}.account main h1:focus-visible{outline:3px solid #047857;outline-offset:4px}.account aside nav{overflow:auto;min-height:0}.account aside nav a{min-height:44px;display:flex;align-items:center}.account main{min-width:0}.account .sidebottom{padding-top:12px}.account .sidebottom a{min-height:44px}.account .hero h2{overflow-wrap:anywhere}@media(max-width:760px){.account aside nav{margin:10px 0;gap:6px}.account aside nav a{font-size:13px;padding:8px 12px}.account .sidebottom{flex-wrap:wrap}.account main{padding-bottom:32px}}
