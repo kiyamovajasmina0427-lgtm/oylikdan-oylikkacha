@@ -56,6 +56,8 @@ jobs:
         run: npm run db:push
       - name: Apply ledger database invariant candidate
         run: npx --no-install prisma db execute --schema prisma/schema.prisma --file infra/ledger-invariants.sql
+      - name: Apply independent payment invariants
+        run: npx --no-install prisma db execute --schema prisma/schema.prisma --file infra/payment-invariants.sql
       - name: HTTP integration tests
         shell: bash
         run: |
@@ -73,6 +75,7 @@ jobs:
           node scripts/smart-finance-integration.mjs
           node scripts/finance-a2-integration.mjs
           node scripts/ledger-db-invariants.mjs
+          node scripts/protection-payment-integration.mjs
       - name: Verify demo access is denied
         env:
           OYLIK_RUNTIME_MODE: demo
@@ -93,5 +96,8 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/security)" = 307
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/smart-finance)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/smart-finance)" = 307
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/demo-payments)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/protection)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/protection-payment)" = 307
       - name: Verify dependency lock unchanged
         run: git diff --exit-code -- package-lock.json

@@ -9,7 +9,7 @@ import {studentMode,classifyDestination} from '../shared/protection/policy.mjs';
 import {quotePayment,guardPayment,paymentTransition,paymentLegs,SCENARIOS,DEMO_BALANCE,TARIFF_VERSION} from '../shared/payments/core.mjs';
 type Tx=Prisma.TransactionClient;
 export class DemoError extends Error{constructor(public status:number,message:string){super(message)}}
-const reject=(status:number,message:string):never=>{throw new DemoError(status,message)};
+function reject(status:number,message:string):never{throw new DemoError(status,message)}
 const str=(n:bigint)=>checkedMinor(n).toString();
 const clean=(x:unknown):x is string=>typeof x==='string'&&x.length>0&&x.length<=128&&x.trim()===x;
 const validKey=(x:unknown):x is string=>clean(x)&&x.length>=8&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x);
@@ -94,9 +94,9 @@ export async function paymentWrite(userId:string,b:Record<string,unknown>){
  if(['UNKNOWN','SUCCEEDED','FAILED'].includes(current.status))return {payment:paymentView(current),replayed:true};
  if(current.status!=='QUOTED'||current.expiresAt<=new Date()||current.tariffVersion!==TARIFF_VERSION)reject(409,'Quote closed or expired');
  const g=await guard(tx,current);
+ if(g.risk==='KNOWN_RISK_FIXTURE'||g.risk==='UNKNOWN')await notice(tx,userId,current.id+':risk','RISK_REVIEW');
  if(g.decision==='DENY'||(g.decision==='WARN'&&b.acknowledge!==true)){
  await audit(tx,userId,'DEMO_PAYMENT_GUARD_'+g.decision,current.id);
- if(g.risk==='KNOWN_RISK_FIXTURE'||g.risk==='UNKNOWN')await notice(tx,userId,current.id+':risk','RISK_REVIEW');
  return {payment:paymentView(current),guard:g,blocked:true};
  }
  }
