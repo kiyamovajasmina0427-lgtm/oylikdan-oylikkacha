@@ -77,6 +77,10 @@ model Workspace {
  planned PlannedFlow[]
  invites FamilyInvite[]
  goals SavingsGoal[]
+ financeAccounts FinanceAccount[]
+ financeJournals FinanceJournal[]
+ financeCycle FinanceCycle?
+ financePlans FinancePlan[]
 }
 model Membership {
  userId String
@@ -189,4 +193,71 @@ model SecurityRateBucket {
  count Int
  expiresAt DateTime
  @@index([expiresAt])
+}
+
+enum FinanceAccountKind {
+ WALLET
+ SAVINGS
+ INCOME
+ EXPENSE
+ EQUITY
+ LIABILITY
+}
+model FinanceAccount {
+ id String @id @default(cuid())
+ workspaceId String
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ code String
+ label String
+ kind FinanceAccountKind
+ postings FinancePosting[]
+ @@unique([workspaceId,code])
+ @@index([workspaceId,kind])
+}
+model FinanceJournal {
+ id String @id @default(cuid())
+ workspaceId String
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ actorId String
+ requestKey String
+ fingerprint String
+ kind String
+ date String
+ note String
+ createdAt DateTime @default(now())
+ reversalOfId String? @unique
+ reversalOf FinanceJournal? @relation("FinanceReversal",fields:[reversalOfId],references:[id],onDelete:Restrict)
+ reversedBy FinanceJournal? @relation("FinanceReversal")
+ postings FinancePosting[]
+ @@unique([workspaceId,requestKey])
+ @@index([workspaceId,date])
+}
+model FinancePosting {
+ id String @id @default(cuid())
+ journalId String
+ journal FinanceJournal @relation(fields:[journalId],references:[id],onDelete:Restrict)
+ accountId String
+ account FinanceAccount @relation(fields:[accountId],references:[id],onDelete:Restrict)
+ amountMinor BigInt
+ @@unique([journalId,accountId])
+ @@index([accountId])
+}
+model FinanceCycle {
+ workspaceId String @id
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ payday String
+ reserveMinor BigInt
+ dailySpendMinor BigInt
+}
+model FinancePlan {
+ id String @id @default(cuid())
+ workspaceId String
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ requestKey String
+ name String
+ kind FlowKind
+ date String
+ amountMinor BigInt
+ @@unique([workspaceId,requestKey])
+ @@index([workspaceId,date])
 }
