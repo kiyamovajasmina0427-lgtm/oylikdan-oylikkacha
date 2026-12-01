@@ -1,1 +1,1 @@
-import Dashboard from './dashboard'; export default function Page(){return <Dashboard/>}
+import Dashboard from './dashboard';import {isLocalTest} from '../shared/environment.mjs';export const dynamic='force-dynamic';export default function Page(){return <Dashboard allowAccount={isLocalTest(process.env)}/>}

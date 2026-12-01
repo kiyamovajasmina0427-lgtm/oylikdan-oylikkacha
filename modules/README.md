@@ -1,0 +1,2 @@
+# Domain boundaries (EPIC 00)
+Future modules: identity/security/consent; ledger/wallets/finance/forecast/rescue/family; student/risk; payments/fees/settlement/compliance; billing/assistant/notifications/audit. Domain rules must not import transport, Prisma or provider implementations. Application ports own transaction boundaries. Existing lib and API stay in place until their dedicated EPIC. New module directories contain no claimed functionality. Personal and payment ledgers remain separate.
