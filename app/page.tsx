@@ -1,1 +1,1 @@
-import Dashboard from './dashboard';import {isLocalTest} from '../shared/environment.mjs';export const dynamic='force-dynamic';export default function Page(){return <Dashboard allowAccount={isLocalTest(process.env)}/>}
+import PwaControls from './pwa-controls';import Dashboard from './dashboard';import {isLocalTest} from '../shared/environment.mjs';export const dynamic='force-dynamic';export default function Page(){return <><PwaControls/><Dashboard allowAccount={isLocalTest(process.env)}/></>}

@@ -2,6 +2,7 @@ import {Prisma,FinanceAccountKind} from '@prisma/client';
 import {createHash} from 'node:crypto';
 import {prisma} from './db';
 import {positiveMinor,pair,balancedLegs,reverseLegs,nextBalance,legacyPreview,type Leg} from '../shared/finance/ledger.mjs';
+import {adviceSet} from '../shared/finance/advice.mjs';
 import {expenseAnalytics,goalProgress} from '../shared/finance/analytics.mjs';
 import {parseMinor,checkedMinor,legacySomToMinor} from '../shared/money.mjs';
 import {forecastMinor,rescueMinor,simulatePurchase} from '../shared/finance/forecast.mjs';
@@ -78,7 +79,8 @@ export async function readSmartFinance(actor:Actor,view:string|null,purchase:str
  const forecast=input?forecastMinor(input):null;
  const expensePostings=await tx.financePosting.findMany({where:{account:{workspaceId,kind:'EXPENSE'},journal:{sealed:true}},include:{journal:{include:{reversedBy:{select:{id:true}}}}},take:10001});
  const analytics=expenseAnalytics(expensePostings.map(p=>({date:p.journal.date,category:p.journal.category,amountMinor:str(p.amountMinor),reversed:!!p.journal.reversedBy})),tashkentDate());
- return {mode:'V2_TEST_ONLY',role,initialized:defaults.every(([code])=>a.some(x=>x.code===code)),walletMinor:str(wallet),savingsMinor:str(savings),debtMinor:str(debt),analytics,accounts:a.map(({id,code,label,kind,balance,targetMinor})=>({id,code,label,kind,balanceMinor:str(balance),targetMinor:targetMinor===null?null:str(targetMinor),goal:targetMinor===null?null:goalProgress(str(balance),str(targetMinor))})),cycle:cycleJSON,plans:planJSON,forecast,rescue:forecast&&cycleJSON?rescueMinor(forecast,cycleJSON.dailySpendMinor):null,purchase:purchase!==null&&input?simulatePurchase(input,nonnegative(purchase).toString()):null,journals:journals.map(j=>({id:j.id,kind:j.kind,date:j.date,note:j.note,reversalOfId:j.reversalOfId,reversed:!!j.reversedBy,postings:j.postings.map(p=>({accountId:p.accountId,amountMinor:str(p.amountMinor)}))}))};
+ const rescue=forecast&&cycleJSON?rescueMinor(forecast,cycleJSON.dailySpendMinor):null;
+ return {mode:'V2_TEST_ONLY',advice:adviceSet(forecast,analytics,rescue),role,initialized:defaults.every(([code])=>a.some(x=>x.code===code)),walletMinor:str(wallet),savingsMinor:str(savings),debtMinor:str(debt),analytics,accounts:a.map(({id,code,label,kind,balance,targetMinor})=>({id,code,label,kind,balanceMinor:str(balance),targetMinor:targetMinor===null?null:str(targetMinor),goal:targetMinor===null?null:goalProgress(str(balance),str(targetMinor))})),cycle:cycleJSON,plans:planJSON,forecast,rescue,purchase:purchase!==null&&input?simulatePurchase(input,nonnegative(purchase).toString()):null,journals:journals.map(j=>({id:j.id,kind:j.kind,date:j.date,note:j.note,reversalOfId:j.reversalOfId,reversed:!!j.reversedBy,postings:j.postings.map(p=>({accountId:p.accountId,amountMinor:str(p.amountMinor)}))}))};
  });
 }
 export async function writeSmartFinance(actor:Actor,b:Record<string,unknown>){

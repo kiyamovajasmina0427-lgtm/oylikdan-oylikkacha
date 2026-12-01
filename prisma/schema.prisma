@@ -19,6 +19,7 @@ model User {
  twoFactorEnabled Boolean? @default(false)
  twoFactors TwoFactor[]
  demoIdentity DemoIdentity?
+ demoAdminGrant DemoAdminGrant?
 }
 model Session {
  id String @id
@@ -368,4 +369,11 @@ model DemoLessonProgress {
  lessonId String
  completedAt DateTime @default(now())
  @@id([userId,lessonId])
+}
+
+model DemoAdminGrant {
+ userId String @id
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ active Boolean @default(false)
+ createdAt DateTime @default(now())
 }
