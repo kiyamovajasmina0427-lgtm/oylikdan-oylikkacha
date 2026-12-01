@@ -58,6 +58,8 @@ jobs:
         run: npx --no-install prisma db execute --schema prisma/schema.prisma --file infra/ledger-invariants.sql
       - name: Apply independent payment invariants
         run: npx --no-install prisma db execute --schema prisma/schema.prisma --file infra/payment-invariants.sql
+      - name: Verify preview catalog readiness checks
+        run: node scripts/preview-preflight-integration.mjs
       - name: HTTP integration tests
         shell: bash
         run: |

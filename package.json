@@ -10,6 +10,9 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "start:demo": "OYLIK_RUNTIME_MODE=demo next start --hostname 0.0.0.0",
+    "start:preview": "node scripts/preview-preflight.mjs && next start --hostname 0.0.0.0",
+    "preview:preflight": "node scripts/preview-preflight.mjs",
+    "preview:smoke": "node scripts/preview-public-smoke.mjs",
     "test:integration": "node scripts/integration.mjs"
   },
   "dependencies": {
