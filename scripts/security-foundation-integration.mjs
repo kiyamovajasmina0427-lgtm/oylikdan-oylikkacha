@@ -31,10 +31,22 @@ assert.ok((await m.c.req('/api/security',undefined,200)).twoFactorEnabled);
 const fresh=client();const login=await fresh.req('/api/auth/sign-in/email',{email:m.email,password},200);
 assert.equal(login.twoFactorRedirect,true);
 await fresh.req('/api/security',undefined,401);
+// Use a fresh TOTP time step, never rely on reusing an enrollment OTP.
+await new Promise(resolve=>setTimeout(resolve,30000-Date.now()%30000+1100));
 await fresh.req('/api/auth/two-factor/verify-totp',{code:otp(),trustDevice:false},200);
 assert.ok((await fresh.req('/api/security',undefined,200)).twoFactorEnabled);
 console.log('PASS TOTP enrollment and challenged sign-in');
+const view=await fresh.req('/api/security',undefined,200);
+const other=view.sessions.find(y=>!y.current);
+assert.ok(other,'Expected another own session');
+await x.c.req('/api/security',{action:'revokeSession',id:other.id},404);
+await fresh.req('/api/security',{action:'revokeSession',id:other.id},200);
+assert.equal((await fresh.req('/api/security',undefined,200)).sessions.some(y=>y.id===other.id),false);
+await m.c.req('/api/security',undefined,401);
+console.log('PASS own session revoke and cross-account denial');
 const limited=client(),unknown=randomUUID()+'@example.test';
+// Keep all six attempts within one DB fixed window; test the application's own 429.
+if(Date.now()%60000>55000)await new Promise(r=>setTimeout(r,60000-Date.now()%60000+100));
 for(let i=0;i<5;i++)await limited.req('/api/auth/sign-in/email',{email:unknown,password},401);
 await limited.req('/api/auth/sign-in/email',{email:unknown,password},429);
 console.log('PASS shared login rate counter');
