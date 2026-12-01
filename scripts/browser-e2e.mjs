@@ -30,27 +30,32 @@ try{
    assert.equal(await numbers(balance),'2200000');assert.equal(await numbers(limit),'129166');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'horizontal overflow '+width);
    const nav=page.locator(width<=760?'.oy-bottom':'.oy-side nav');assert.ok(await nav.isVisible());
-   await nav.locator('a[href="#insight"]').click();assert.equal(await nav.locator('a[href="#insight"]').getAttribute('aria-current'),'location');
+   const go=async name=>{await page.locator('a[href="#/'+name+'"]').filter({visible:true}).first().click();await page.locator('[data-screen="'+name+'"]').waitFor()};
+   await go('insight');assert.equal(await nav.locator('a[href="#/insight"]').getAttribute('aria-current'),'page');assert.equal(await balance.count(),0);assert.equal(await page.locator('#transactions').count(),0);
+   await page.goBack();await page.locator('[data-screen="overview"]').waitFor();assert.equal(await numbers(balance),'2200000');
+   await page.goForward();await page.locator('[data-screen="insight"]').waitFor();await go('overview');
    await page.getByRole('button',{name:'Rus tiliga o‘tish'}).click();await page.getByRole('heading',{name:'Контроль финансов',exact:true}).waitFor();
    assert.equal(await page.locator('.oy-app').getAttribute('lang'),'ru');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Russian overflow '+width);
    await page.getByRole('button',{name:'На узбекский'}).click();await page.getByRole('heading',{name:'Moliyaviy nazorat',exact:true}).waitFor();
    await page.getByRole('button',{name:'☾ Mavzu'}).click();assert.ok(await page.locator('.oy-app').evaluate(e=>e.classList.contains('oy-dark')));
-   await page.getByRole('button',{name:'Yashirish',exact:true}).click();assert.equal(await balance.innerText(),'••••');assert.equal(await page.locator('.oy-chart').count(),0);
-   await page.getByRole('button',{name:'Ko‘rsatish',exact:true}).click();await page.locator('.oy-chart').waitFor();
+   await page.getByRole('button',{name:'Yashirish',exact:true}).click();assert.equal(await balance.innerText(),'••••');await go('insight');assert.equal(await page.locator('.oy-chart').count(),0);await go('overview');
+   await page.getByRole('button',{name:'Ko‘rsatish',exact:true}).click();await go('insight');await page.locator('.oy-chart').waitFor();await go('overview');
    if(full){
-    await page.locator('#simulator input').fill('500000');assert.equal(await numbers(page.getByTestId('purchase-limit')),'87500');assert.equal(await numbers(balance),'2200000');
+    await go('simulator');await page.locator('#simulator input').fill('500000');assert.equal(await numbers(page.getByTestId('purchase-limit')),'87500');assert.equal(await balance.count(),0);await go('overview');assert.equal(await numbers(balance),'2200000');
+    for(const route of ['transactions','calendar','goals','debts','analytics','family']){await go(route);assert.equal(await balance.count(),0);assert.equal(await page.locator('#simulator').count(),0);await go('overview')}
     await page.getByRole('button',{name:'Oilaviy',exact:true}).click();assert.equal(await numbers(balance),'6050000');await page.getByRole('button',{name:'Shaxsiy',exact:true}).click();
-    const pay=page.locator('#protection > section').nth(1),state=page.getByTestId('payment-state');
+    await go('protection');const pay=page.locator('#protection > section').first(),state=page.getByTestId('payment-state');assert.equal(await page.locator('#support').count(),0);
     await pay.locator('select').nth(0).selectOption('WATER');await pay.locator('select').nth(1).selectOption('UNKNOWN_SUCCESS');await pay.locator('input').first().fill('50000');
     await pay.getByRole('button',{name:'Hisoblash',exact:true}).click();await state.waitFor();
     assert.equal(await numbers(page.getByTestId('payment-total')),'5020000');
     if(await state.getAttribute('data-decision')==='WARN')await pay.getByRole('checkbox',{name:'Ogohlantirishni tushundim'}).check();
     await pay.getByRole('button',{name:'Demo tasdiqlash',exact:true}).click();assert.equal(await state.getAttribute('data-status'),'UNKNOWN');
-    await pay.getByRole('button',{name:'Holatni tekshirish',exact:true}).click();assert.equal(await state.getAttribute('data-status'),'SUCCEEDED');
+    await go('overview');await go('protection');assert.equal(await state.getAttribute('data-status'),'UNKNOWN');await pay.getByRole('button',{name:'Holatni tekshirish',exact:true}).click();assert.equal(await state.getAttribute('data-status'),'SUCCEEDED');
     await pay.getByRole('button',{name:'Demo qaytarish',exact:true}).click();assert.equal(await state.getAttribute('data-status'),'REFUNDED');
     await pay.locator('select').nth(0).selectOption('DEMO_RISK_FIXTURE');await pay.getByRole('button',{name:'Hisoblash',exact:true}).click();assert.equal(await state.getAttribute('data-decision'),'DENY');assert.ok(await pay.getByRole('button',{name:'Demo tasdiqlash',exact:true}).isDisabled());
-    await page.locator('#support').getByRole('button',{name:'Premium demo',exact:true}).click();assert.ok(await page.locator('#support').getByText('Kengaytirilgan tahlil:',{exact:false}).isVisible());
-    assert.equal(await numbers(balance),'2200000');
+    await go('support');assert.equal(await state.count(),0);await page.locator('#support').getByRole('button',{name:'Premium demo',exact:true}).click();assert.ok(await page.locator('#support').getByText('Kengaytirilgan tahlil:',{exact:false}).isVisible());
+    await go('overview');assert.equal(await numbers(balance),'2200000');
+    await page.goto(origin+'/#/transactions',{waitUntil:'networkidle'});await page.locator('[data-screen="transactions"]').waitFor();assert.equal(await balance.count(),0);
    }
    assert.deepEqual(errors,[],'browser errors '+origin+' '+width);console.log('PASS browser '+origin+' '+width+'px UZ/RU, theme, hide, navigation'+(full?', simulator, payment lifecycle, risk deny, premium':''));
   }finally{await context.close()}
