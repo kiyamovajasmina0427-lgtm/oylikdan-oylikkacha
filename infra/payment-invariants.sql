@@ -11,6 +11,7 @@ ALTER TABLE "DemoPaymentJournal" ADD CONSTRAINT demo_payment_balanced CHECK ("cu
 CREATE TRIGGER demo_payment_journal_immutable BEFORE UPDATE OR DELETE ON "DemoPaymentJournal" FOR EACH ROW EXECUTE FUNCTION oylik_immutable();
 CREATE FUNCTION oylik_demo_payment_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+ IF TG_OP='INSERT' THEN IF NEW.status<>'QUOTED' THEN RAISE EXCEPTION 'payment must start quoted' USING ERRCODE='23514'; END IF; RETURN NEW; END IF;
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'payment deletion forbidden' USING ERRCODE='23514'; END IF;
  IF (to_jsonb(NEW)-ARRAY['status','billerStatus','settlementStatus','updatedAt']) IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['status','billerStatus','settlementStatus','updatedAt']) OR NOT (
  (OLD.status='QUOTED' AND NEW.status IN ('UNKNOWN','FAILED','SUCCEEDED','CANCELLED')) OR
@@ -19,14 +20,14 @@ BEGIN
  ) THEN RAISE EXCEPTION 'invalid payment transition' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
-CREATE TRIGGER demo_payment_guard BEFORE UPDATE OR DELETE ON "DemoPayment" FOR EACH ROW EXECUTE FUNCTION oylik_demo_payment_guard();
+CREATE TRIGGER demo_payment_guard BEFORE INSERT OR UPDATE OR DELETE ON "DemoPayment" FOR EACH ROW EXECUTE FUNCTION oylik_demo_payment_guard();
 CREATE FUNCTION oylik_demo_payment_check() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE p "DemoPayment"%ROWTYPE; captures int; refunds int;
 BEGIN
  IF TG_TABLE_NAME='DemoPayment' THEN SELECT * INTO p FROM "DemoPayment" WHERE id=NEW.id;
  ELSE SELECT * INTO p FROM "DemoPayment" WHERE id=NEW."paymentId"; END IF;
  SELECT count(*) FILTER (WHERE phase='CAPTURE'),count(*) FILTER (WHERE phase='REFUND') INTO captures,refunds FROM "DemoPaymentJournal" WHERE "paymentId"=p.id;
- IF captures<>CASE WHEN p.status IN ('SUCCEEDED','REFUNDED') THEN 1 ELSE 0 END OR refunds<>CASE WHEN p.status='REFUNDED' THEN 1 ELSE 0 END OR EXISTS(
+ IF captures<>(CASE WHEN p.status IN ('SUCCEEDED','REFUNDED') THEN 1 ELSE 0 END) OR refunds<>(CASE WHEN p.status='REFUNDED' THEN 1 ELSE 0 END) OR EXISTS(
  SELECT 1 FROM "DemoPaymentJournal" j WHERE j."paymentId"=p.id AND (
  j."clearingMinor"<>CASE WHEN j.phase='CAPTURE' THEN p."amountMinor" ELSE -p."amountMinor" END OR
  j."feeMinor"<>CASE WHEN j.phase='CAPTURE' THEN p."feeMinor" ELSE -p."feeMinor" END))
