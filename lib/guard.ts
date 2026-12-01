@@ -1,6 +1,6 @@
 import {auth} from './auth';import {prisma} from './db';
 export async function session(req:Request){return auth.api.getSession({headers:req.headers})}
-export function originOK(req:Request){const origin=req.headers.get('origin');const expected=process.env.BETTER_AUTH_URL;return !!origin&&(expected?origin===new URL(expected).origin:origin===new URL(req.url).origin)}
+export function originOK(req:Request){const origin=req.headers.get('origin');const expected=process.env.BETTER_AUTH_URL||process.env.RENDER_EXTERNAL_URL;return !!origin&&(expected?origin===new URL(expected).origin:origin===new URL(req.url).origin)}
 export async function membership(userId:string,workspaceId:string){return prisma.membership.findUnique({where:{userId_workspaceId:{userId,workspaceId}},include:{workspace:true}})}
 export const fail=(error:string,status:number)=>Response.json({error},{status});
 export const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tashkent',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
