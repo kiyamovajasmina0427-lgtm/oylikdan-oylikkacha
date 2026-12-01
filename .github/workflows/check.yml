@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, 'feature/package-e-product-rebuild']
 permissions:
   contents: read
 concurrency:
@@ -88,7 +88,7 @@ jobs:
         run: |
           node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > /tmp/oylik-editor.log 2>&1 &
           editor=$!
-          BETTER_AUTH_URL=http://127.0.0.1:3004 OYLIK_TEST_READ_ONLY=1 node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3004 > /tmp/oylik-reader.log 2>&1 &
+          BETTER_AUTH_URL=http://127.0.0.1:3004 OYLIK_TEST_READ_ONLY=1 OYLIK_MOBILE_PROTOCOL_TEST=1 node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3004 > /tmp/oylik-reader.log 2>&1 &
           reader=$!
           trap 'kill "$editor" "$reader" 2>/dev/null || true; wait "$editor" "$reader" 2>/dev/null || true; cat /tmp/oylik-editor.log /tmp/oylik-reader.log' EXIT
           for i in $(seq 1 40); do
@@ -117,6 +117,7 @@ jobs:
           done
           curl -fsS http://127.0.0.1:3001/api/health
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3001/api/auth/sign-up/email -H 'Content-Type: application/json' -d '{}')" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/mobile/preview)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/legal)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/finance)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/account)" = 307
