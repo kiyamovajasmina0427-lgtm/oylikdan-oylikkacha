@@ -1,0 +1,2 @@
+# F5 responsive QA
+Expand Chromium viewport matrix to 320, 360, 390, 414, 768, 1280 px for public demo and 320/360/1280 for website/cabinet, plus static export at 320 and 390. Check existing primary navigation minimum 44 CSS px target height, no horizontal overflow, account legal gate and logout; existing full demo behavior tests retained. Test synthetic data only. A viewport test does not replace Android native or physical device testing.
