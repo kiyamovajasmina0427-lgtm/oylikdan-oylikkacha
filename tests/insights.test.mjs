@@ -1,0 +1,14 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {analyzeExpenses,splitContribution,rescuePlan} from '../lib/insights.mjs';
+const example=[{"kind":"EXPENSE","date":"2026-12-01","category":"Ovqat","amount":30000},{"kind":"EXPENSE","date":"2026-11-30","category":"ovqat","amount":30000},{"kind":"EXPENSE","date":"2026-11-29","category":"OVQAT","amount":30000},{"kind":"INCOME","date":"2026-12-01","category":"ovqat","amount":100000},{"kind":"EXPENSE","date":"2026-10-01","category":"ovqat","amount":200000}];
+test("analysis ignores other dates and income",()=>assert.ok((()=>analyzeExpenses(example,"2026-12-01").total===90000)()));
+test("small repeated expenses",()=>assert.ok((()=>analyzeExpenses(example,"2026-12-01").repeatedSmall[0].smallCount===3)()));
+test("empty expenses",()=>assert.ok((()=>analyzeExpenses([],"2026-12-01").total===0)()));
+test("proportional 60/40",()=>assert.ok((()=>JSON.stringify(splitContribution(2000000,[6000000,4000000]).map(x=>x.amount))==="[1200000,800000]")()));
+test("exact odd sum",()=>assert.ok((()=>splitContribution(100,[1,1,1],"equal").reduce((a,b)=>a+b.amount,0)===100)()));
+test("large inputs exact",()=>assert.ok((()=>splitContribution(999999999,[999999999,777777777,333333333]).reduce((a,b)=>a+b.amount,0)===999999999)()));
+test("zero income proportional excluded",()=>assert.ok((()=>splitContribution(10,[0,10])[0].amount===0)()));
+test("equal share exceeds income",()=>assert.ok((()=>splitContribution(100,[0,100],"equal")[0].exceedsIncome)()));
+test("rescue cut",()=>assert.ok((()=>rescuePlan({days:10,limit:40000,unfunded:0},100000).totalCut===600000)()));
+test("rescue unfunded",()=>assert.ok((()=>rescuePlan({days:10,limit:0,unfunded:500000},100000).status==="UNFUNDED")()));
+test("rescue no cycle",()=>assert.ok((()=>rescuePlan(null,10000).status==="NO_CYCLE")()));
+test('zero incomes',()=>assert.throws(()=>splitContribution(100,[0,0])));test('negative income',()=>assert.throws(()=>splitContribution(100,[-1,2])));test('fractional amount',()=>assert.throws(()=>splitContribution(1.5,[1,2])));
