@@ -1,10 +1,24 @@
 import {auth} from './auth';import {prisma} from './db';
-export async function session(req:Request){return auth.api.getSession({headers:req.headers})}
+import {allowTestRequest} from '../shared/environment.mjs';import {tashkentDate,isCivilDate} from '../shared/dates.mjs';
+import {isLocalTest} from '../shared/environment.mjs';
+import {IDLE_MS,HARD_MS,sessionUsable} from '../shared/security/session-policy.mjs';
+import {consumeRate} from './security-rate';
+export async function checkedSession(headers:Headers){
+ if(!isLocalTest(process.env))return null;
+ const s=await auth.api.getSession({headers});if(!s)return null;
+ const now=new Date();
+ const record=await prisma.session.findUnique({where:{id:s.session.id},select:{createdAt:true,updatedAt:true,expiresAt:true}});
+ if(!sessionUsable(record,now))return null;
+ const changed=await prisma.session.updateMany({where:{id:s.session.id,userId:s.user.id,expiresAt:{gt:now},createdAt:{gt:new Date(now.getTime()-HARD_MS)},updatedAt:{gt:new Date(now.getTime()-IDLE_MS)}},data:{updatedAt:now}});
+ return changed.count===1?s:null;
+}
+export async function session(req:Request){if(!allowTestRequest(process.env,req.url))return null;return checkedSession(req.headers)}
+export async function domainRate(userId:string,group:string,limit:number){return consumeRate(group,userId,limit)}
 export function originOK(req:Request){const origin=req.headers.get('origin');const expected=process.env.BETTER_AUTH_URL||process.env.RENDER_EXTERNAL_URL;return !!origin&&(expected?origin===new URL(expected).origin:origin===new URL(req.url).origin)}
 export async function membership(userId:string,workspaceId:string){return prisma.membership.findUnique({where:{userId_workspaceId:{userId,workspaceId}},include:{workspace:true}})}
-export const fail=(error:string,status:number)=>Response.json({error},{status});
-export const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tashkent',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-export function dateOK(x:unknown):x is string{return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x}
+export const fail=(error:string,status:number)=>Response.json({error},{status,headers:{'Cache-Control':'no-store'}});
+export const today=()=>tashkentDate();
+export const dateOK=isCivilDate;
 export function moneyOK(x:unknown,min=0):x is number{return typeof x==='number'&&Number.isInteger(x)&&x>=min&&x<=1000000000}
 export function labelOK(x:unknown):x is string{return typeof x==='string'&&x.trim().length>0&&x.length<=100}
 export function kindOK(x:unknown):x is 'INCOME'|'EXPENSE'{return x==='INCOME'||x==='EXPENSE'}

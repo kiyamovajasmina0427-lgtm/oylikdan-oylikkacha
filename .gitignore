@@ -4,3 +4,9 @@ node_modules
 .env.*
 !.env.example
 *.tsbuildinfo
+
+mobile/out/
+mobile/native/android/.gradle/
+mobile/native/android/app/build/
+*.jks
+*.keystore
