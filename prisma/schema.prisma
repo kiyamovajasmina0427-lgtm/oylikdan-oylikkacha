@@ -81,6 +81,7 @@ model Workspace {
  financeJournals FinanceJournal[]
  financeCycle FinanceCycle?
  financePlans FinancePlan[]
+ financeImport FinanceImport?
 }
 model Membership {
  userId String
@@ -210,6 +211,7 @@ model FinanceAccount {
  code String
  label String
  kind FinanceAccountKind
+ targetMinor BigInt?
  postings FinancePosting[]
  @@unique([workspaceId,code])
  @@index([workspaceId,kind])
@@ -221,6 +223,8 @@ model FinanceJournal {
  actorId String
  requestKey String
  fingerprint String
+ sealed Boolean @default(false)
+ category String @default("Boshqa")
  kind String
  date String
  note String
@@ -228,6 +232,8 @@ model FinanceJournal {
  reversalOfId String? @unique
  reversalOf FinanceJournal? @relation("FinanceReversal",fields:[reversalOfId],references:[id],onDelete:Restrict)
  reversedBy FinanceJournal? @relation("FinanceReversal")
+ settledPlan FinancePlan? @relation("PlanSettlement")
+ openingImport FinanceImport? @relation("ImportOpening")
  postings FinancePosting[]
  @@unique([workspaceId,requestKey])
  @@index([workspaceId,date])
@@ -258,6 +264,23 @@ model FinancePlan {
  kind FlowKind
  date String
  amountMinor BigInt
+ status String @default("PENDING")
+ settledJournalId String? @unique
+ settledJournal FinanceJournal? @relation("PlanSettlement",fields:[settledJournalId],references:[id],onDelete:Restrict)
  @@unique([workspaceId,requestKey])
  @@index([workspaceId,date])
+}
+
+model FinanceImport {
+ workspaceId String @id
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ sourceHash String
+ openingMinor BigInt
+ legacyGoalClaimsMinor BigInt
+ entryCount Int
+ planCount Int
+ goalCount Int
+ openingJournalId String? @unique
+ openingJournal FinanceJournal? @relation("ImportOpening",fields:[openingJournalId],references:[id],onDelete:Restrict)
+ createdAt DateTime @default(now())
 }

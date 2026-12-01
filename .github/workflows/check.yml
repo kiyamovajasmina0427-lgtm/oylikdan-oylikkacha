@@ -54,6 +54,8 @@ jobs:
         run: node node_modules/next/dist/bin/next build mobile && node scripts/mobile-export-check.mjs
       - name: Initialize isolated CI database
         run: npm run db:push
+      - name: Apply ledger database invariant candidate
+        run: npx --no-install prisma db execute --schema prisma/schema.prisma --file infra/ledger-invariants.sql
       - name: HTTP integration tests
         shell: bash
         run: |
@@ -69,6 +71,8 @@ jobs:
           npm run test:integration
           node scripts/security-foundation-integration.mjs
           node scripts/smart-finance-integration.mjs
+          node scripts/finance-a2-integration.mjs
+          node scripts/ledger-db-invariants.mjs
       - name: Verify demo access is denied
         env:
           OYLIK_RUNTIME_MODE: demo

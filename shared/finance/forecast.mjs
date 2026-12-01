@@ -30,6 +30,6 @@ export function simulatePurchase(input,amountMinor){
  return {before,after,withinReserve:parseMinor(input.balanceMinor)-amount>=parseMinor(input.reserveMinor)&&after.unfundedMinor==='0'&&after.days>0};
 }
 export function rescueMinor(f,currentDailyMinor){
- const current=nonnegative(currentDailyMinor),limit=nonnegative(f.limitMinor),target=f.days===0?0n:current<limit?current:limit,cut=current-target;
+ const current=nonnegative(currentDailyMinor),limit=nonnegative(f.limitMinor),target=f.days===0?current:current<limit?current:limit,cut=current-target;
  return {status:f.days===0?'NO_CYCLE':f.unfundedMinor!=='0'?'UNFUNDED':cut>0n?'CUT_DISCRETIONARY':'KEEP',targetMinor:str(target),dailyCutMinor:str(cut),totalCutMinor:str(cut*BigInt(f.days)),unfundedMinor:f.unfundedMinor};
 }
