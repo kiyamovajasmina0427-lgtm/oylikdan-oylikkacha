@@ -83,6 +83,21 @@ jobs:
           node scripts/finance-a2-integration.mjs
           node scripts/ledger-db-invariants.mjs
           node scripts/protection-payment-integration.mjs
+      - name: Verify server-side read-only cabinet
+        shell: bash
+        run: |
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > /tmp/oylik-editor.log 2>&1 &
+          editor=$!
+          BETTER_AUTH_URL=http://127.0.0.1:3004 OYLIK_TEST_READ_ONLY=1 node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3004 > /tmp/oylik-reader.log 2>&1 &
+          reader=$!
+          trap 'kill "$editor" "$reader" 2>/dev/null || true; wait "$editor" "$reader" 2>/dev/null || true; cat /tmp/oylik-editor.log /tmp/oylik-reader.log' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:3000/api/health && curl -fsS http://127.0.0.1:3004/api/health; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:3000/api/health
+          curl -fsS http://127.0.0.1:3004/api/health
+          node scripts/cabinet-readonly-integration.mjs
       - name: Install isolated browser test runner
         shell: bash
         run: |

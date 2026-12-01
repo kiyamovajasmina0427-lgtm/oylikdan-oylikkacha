@@ -38,3 +38,7 @@ export function allowAccountAuth(env,url,method){
  return !!u&&(method==='GET'?u.pathname==='/api/auth/get-session':method==='POST'&&previewAuthPost.has(u.pathname));
 }
 export function syntheticPreviewEmail(value){return typeof value==='string'&&/^[a-z0-9][a-z0-9._+-]{0,63}@example\.test$/i.test(value)}
+
+// No client-controlled headers or claims can enable financial writes.
+// The local integration editor remains available; hosted accounts are read-only.
+export function financialWritesAllowed(env){return isLocalTest(env)&&env.OYLIK_TEST_READ_ONLY!=='1'}
