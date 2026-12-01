@@ -8,6 +8,7 @@ export function explainFinance(topic,forecast,analytics,rescue){
  if(topic==='budget'||topic==='rescue'){
   if(!forecast||forecast.days===0){codes.push('SET_CYCLE');return {source:'DETERMINISTIC_RULES',topic,codes,facts}}
   facts.push(fact('DAILY_LIMIT',forecast.limitMinor));
+  if(topic==='budget'){facts.push(fact('STRESS_END',forecast.stressEndMinor));if(parseMinor(forecast.stressEndMinor)<0n)codes.push('STRESS_CAUTION')}
   if(forecast.risk==='SHORTFALL')codes.push('SHORTFALL');
   else if(forecast.risk==='RESERVE')codes.push('RESERVE');
   else if(forecast.risk==='UNFUNDED')codes.push('UNFUNDED');
@@ -16,7 +17,7 @@ export function explainFinance(topic,forecast,analytics,rescue){
   if(topic==='rescue'&&rescue&&parseMinor(rescue.dailyCutMinor)>0n){codes.push('CUT_DISCRETIONARY');facts.push(fact('DAILY_CUT',rescue.dailyCutMinor))}
   codes.push('INCOME_NOT_GUARANTEED');
  }else if(topic==='expenses'){
-  if(analytics){facts.push(fact('NET_EXPENSE',analytics.totalMinor));codes.push(analytics.repeatedSmall.length?'REVIEW_SMALL':'REVIEW_CATEGORY')}
+  if(analytics){facts.push(fact('NET_EXPENSE',analytics.totalMinor));codes.push(analytics.repeatedSmall.length?'REVIEW_SMALL':'REVIEW_CATEGORY');if(analytics.repeatedSmall.length)facts.push(fact('REPEAT_TOTAL',analytics.repeatedSmall.reduce((n,x)=>n+parseMinor(x.smallMinor),0n).toString()))}
   else codes.push('NO_EXPENSE_DATA');
  }else if(topic==='savings')codes.push('RESERVE_FIRST','NO_DOUBLE_COUNT');
  else codes.push('CONSENT_FIRST','CONTRIBUTION');
