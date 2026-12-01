@@ -47,3 +47,10 @@
 .oy-app .oy-bottom a[data-active=true]{box-shadow:inset 0 2px var(--accent)}
 @media(max-width:480px){.oy-app .oy-overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.oy-app .oy-overview-metrics .oy-kicker{font-size:10px;min-height:30px}.oy-app .oy-forecast-callout{grid-template-columns:1fr}.oy-app .oy-forecast-callout a{grid-column:1;grid-row:auto;justify-self:start}.oy-app .oy-quicklinks a{min-height:76px;gap:7px;padding:10px;font-size:12px}.oy-app .oy-module-icon{flex-basis:28px;width:28px;height:28px}}
 @media(max-width:340px){.oy-app .oy-overview-metrics{grid-template-columns:minmax(0,1fr)}.oy-app .oy-overview-metrics .oy-kicker{min-height:0}}
+
+/* F8: compact mobile header and discoverable shortcuts, without shrinking targets. */
+.oy-app .oy-overview-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.oy-app .oy-overview-actions a{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:52px;padding:8px 10px;font-size:13px;font-weight:650;overflow-wrap:anywhere;min-width:0}
+.oy-app .oy-overview-actions a span{min-width:0}.oy-app .oy-overview-actions a:hover{border-color:var(--accent)}
+@media(max-width:480px){.oy-app .oy-header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.oy-app .oy-header h1{font-size:clamp(20px,5.6vw,24px);letter-spacing:-.035em}.oy-app .oy-controls{flex-wrap:nowrap;gap:4px}.oy-app .oy-controls button{width:44px;min-width:44px;padding:8px 4px}.oy-app .oy-theme-label{display:none}.oy-app .oy-overview-actions a{font-size:12px}}
+@media(max-width:340px){.oy-app .oy-overview-actions{grid-template-columns:1fr}.oy-app .oy-header h1{overflow-wrap:normal;word-break:normal}}

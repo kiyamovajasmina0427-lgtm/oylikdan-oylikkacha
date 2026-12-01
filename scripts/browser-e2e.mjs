@@ -30,7 +30,7 @@ try{
    await page.goto(origin,{waitUntil:'networkidle'});await page.getByRole('heading',{name:'Moliyaviy nazorat',exact:true}).waitFor();
    const balance=page.getByTestId('demo-balance'),limit=page.getByTestId('demo-daily-limit');
    const numbers=async locator=>(await locator.innerText()).replace(/[^0-9]/g,'');
-   assert.equal(await numbers(balance),'2200000');assert.equal(await numbers(limit),'129166');
+   assert.equal(await numbers(balance),'2200000');assert.equal(await numbers(limit),'129166');assert.equal(await page.locator('.oy-overview-actions a').count(),2);assert.ok(await page.locator('.oy-overview-actions a').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height>=44)),'shortcut target '+width);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'horizontal overflow '+width);
    if(width===390||width===320||width===1280)await capture(page,(origin.includes(':3002')?'offline':'demo')+'-overview-'+width);
    const nav=page.locator(width<=760?'.oy-bottom':'.oy-side nav');assert.ok(await nav.isVisible());assert.ok(await nav.locator('a').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height>=44)),'navigation tap target '+width);
@@ -41,7 +41,7 @@ try{
    await page.getByRole('button',{name:'Rus tiliga o‘tish'}).click();await page.getByRole('heading',{name:'Контроль финансов',exact:true}).waitFor();
    assert.equal(await page.locator('.oy-app').getAttribute('lang'),'ru');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Russian overflow '+width);
    await page.getByRole('button',{name:'На узбекский'}).click();await page.getByRole('heading',{name:'Moliyaviy nazorat',exact:true}).waitFor();
-   await page.getByRole('button',{name:'☾ Mavzu'}).click();assert.ok(await page.locator('.oy-app').evaluate(e=>e.classList.contains('oy-dark')));if(width===390)await capture(page,(origin.includes(':3002')?'offline':'demo')+'-dark-'+width);
+   await page.getByRole('button',{name:'☾ Mavzu'}).click();assert.ok(await page.locator('.oy-app').evaluate(e=>e.classList.contains('oy-dark')));await page.waitForFunction(()=>getComputedStyle(document.querySelector('.oy-app')).backgroundColor==='rgb(15, 23, 42)');if(width===390)await capture(page,(origin.includes(':3002')?'offline':'demo')+'-dark-'+width);
    await page.getByRole('button',{name:'Yashirish',exact:true}).click();assert.equal(await balance.innerText(),'••••');await go('insight');assert.equal(await page.locator('.oy-chart').count(),0);await go('overview');
    await page.getByRole('button',{name:'Ko‘rsatish',exact:true}).click();await go('insight');await page.locator('.oy-chart').waitFor();await go('overview');
    if(full){
