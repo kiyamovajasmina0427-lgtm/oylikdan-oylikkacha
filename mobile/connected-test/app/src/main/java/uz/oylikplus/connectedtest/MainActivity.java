@@ -141,7 +141,7 @@ public final class MainActivity extends Activity {
    EditText first=pinField("Yangi PIN"),again=pinField("PIN kodni takrorlang");
    add(body,button("PIN kodni saqlash",()->{
     String v=value(first),confirm=value(again);first.setText("");again.setText("");
-    if(!v.matches("[0-9]{6}")||!v.equals(confirm)||v.matches("(.)\\1{5}")||v.equals("123456")||v.equals("654321")){status.setText("Mos keladigan, taxmin qilish qiyin 6 xonali PIN kiriting.");return;}
+    if(!validNewPin(v,confirm)){status.setText("Mos keladigan, taxmin qilish qiyin 6 xonali PIN kiriting.");return;}
     try{pin.enroll(v);if(foreground){locked=false;show(resumeScreen);}else showGate();}catch(Exception e){pin.clear();status.setText("Qurilma xavfsizlik kaliti yaratilmadi.");}
    },true),10);
   }else{
@@ -178,7 +178,7 @@ public final class MainActivity extends Activity {
  }
 
  private String screenTitle(String target){switch(target){case "home":return "Moliyaviy nazorat";case "budget":return "Budjet rejasi";case "ledger":return "Tranzaksiyalar";case "tools":return "Vositalar";case "income":return "Daromadlar";case "calendar":return "Moliyaviy kalendar";case "goals":return "Jamg‘arma maqsadlari";case "forecast":return "Maoshgacha prognoz";case "analytics":return "Moliyaviy statistika";case "simulator":return "Xarid simulyatori";case "assistant":return "Moliyaviy yordamchi";case "family":return "Oilaviy moliya";case "payments":return "To‘lovlar";case "cards":return "Bank kartalari";case "card-add":return "Demo karta qo‘shish";case "transfer":return "Smart Transfer";case "service-pay":return "Smart Pay";case "payment-history":return "To‘lovlar tarixi";case "identity-profile":return "Shaxsiy ma’lumotlar";case "security-center":return "Xavfsizlik markazi";case "pin-change":return "PIN kodni o‘zgartirish";case "support":return "Texnik yordam";case "settings":return "Sozlamalar";case "privacy":return "Sinov maxfiyligi";case "terms":return "Sinov shartlari";default:return "Profil";}}
- private boolean validNewPin(String v,String confirm){return v.matches("[0-9]{6}")&&v.equals(confirm)&&!v.matches("(.)\\\\1{5}")&&!v.equals("123456")&&!v.equals("654321");}
+ private boolean validNewPin(String v,String confirm){if(!v.matches("[0-9]{6}")||!v.equals(confirm)||v.equals("123456")||v.equals("654321"))return false;for(int i=1;i<v.length();i++)if(v.charAt(i)!=v.charAt(0))return true;return false;}
  private void profileBack(){add(body,button("Profilga qaytish",()->show("profile"),false),0);}
  private void toolsBack(){add(body,button("Vositalarga qaytish",()->show("tools"),false),0);}
  private void confirmAction(String title,Runnable action){new android.app.AlertDialog.Builder(this).setMessage(title).setNegativeButton("Bekor qilish",null).setPositiveButton("Tasdiqlash",(d,w)->{if(!locked&&foreground&&!busy)action.run();}).show();}
