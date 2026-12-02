@@ -19,8 +19,8 @@ android {
   buildConfigField 'boolean', 'HOSTED_TEST', hosted.toString()
   manifestPlaceholders = [networkConfig:hosted?'@xml/network_security_hosted':'@xml/network_security_config',testLabel:hosted?'OYLIK+ Device TEST':'OYLIK+ Connected TEST']
   if(hosted) applicationIdSuffix '.hosted'
-  versionCode 3
-  versionName hosted?'0.2-device-test':'0.2-connected-test'
+  versionCode 4
+  versionName hosted?'0.3-device-test':'0.3-connected-test'
  }
  buildTypes {
   debug { debuggable true }
