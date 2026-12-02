@@ -34,6 +34,7 @@ jobs:
           bash -n backup.sh
           node --check bootstrap-fresh.mjs
           docker compose -f compose.yml --profile operator config --quiet
+          export DEVICE_PROXY_TOKEN=$(printf 'c%.0s' {1..64})
           cp device.env.example .env.device-app
           cp device.env.example .env.device-bootstrap
           bash -n backup-device-test.sh

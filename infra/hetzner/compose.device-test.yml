@@ -59,10 +59,11 @@ services:
         condition: service_healthy
     environment:
       PREVIEW_HOST: ${PREVIEW_HOST:?set approved preview DNS host}
-      NGINX_ENVSUBST_FILTER: "^PREVIEW_HOST$"
+      DEVICE_PROXY_TOKEN: ${DEVICE_PROXY_TOKEN:?set independent device proxy token}
+      NGINX_ENVSUBST_FILTER: "^(PREVIEW_HOST|DEVICE_PROXY_TOKEN)$"
     ports: ["80:80","443:443"]
     volumes:
-      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx.device-test.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ${WEB_TLS_DIR:?set web TLS directory}:/tls:ro
     networks: [frontend]
   bootstrap:

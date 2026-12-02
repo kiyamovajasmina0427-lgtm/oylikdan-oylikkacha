@@ -1,3 +1,4 @@
+import {requestGateURL} from '../../../shared/security/device-proxy.mjs';
 import {readBoundedJson} from '../../../shared/security/request-body.mjs';
 import {allowAccountRequest,requiresPreviewAcceptance} from '../../../shared/environment.mjs';
 import {checkedSession,originOK,fail,domainRate} from '../../../lib/guard';
@@ -6,7 +7,7 @@ import {prisma} from '../../../lib/db';
 import {PREVIEW_DOCUMENTS} from '../../../shared/legal/preview-documents.mjs';
 export const dynamic='force-dynamic';
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
-async function eligible(req:Request){if(!requiresPreviewAcceptance(process.env)||!allowAccountRequest(process.env,req.url))return null;return checkedSession(req.headers)}
+async function eligible(req:Request){if(!requiresPreviewAcceptance(process.env)||!allowAccountRequest(process.env,requestGateURL(process.env,req)))return null;return checkedSession(req.headers)}
 export async function GET(req:Request){const s=await eligible(req);if(!s)return fail('Unauthorized',401);if(!await domainRate(s.user.id,'preview-policy-read',60))return fail('Rate limited',429);return reply({...previewPolicy,documents:PREVIEW_DOCUMENTS,accepted:await acceptedPreviewPolicy(s.user.id)})}
 export async function POST(req:Request){
  const s=await eligible(req);if(!s)return fail('Unauthorized',401);if(!originOK(req))return fail('Forbidden',403);

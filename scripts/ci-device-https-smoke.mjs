@@ -21,7 +21,7 @@ function request(path,body,jar=new Map(),extra={}){
   req.setTimeout(12000,()=>req.destroy(Error('Timeout')));req.on('error',reject);req.end(payload??undefined);
  });
 }
-function json(r,expected){assert.equal(r.status,expected,'Unexpected HTTP status');return r.json()}
+function json(r,expected){if(r.status!==expected){let category='other';try{if(r.json().error==='Demo: account API disabled')category='application origin/mode/invite gate';}catch{}throw Error('Unexpected HTTP status '+r.status+' expected '+expected+' category '+category)}return r.json()}
 function applyCookies(r,jar){
  for(const line of r.headers['set-cookie']??[]){
   assert.match(line,/;\s*secure(?:;|$)/i,'Hosted auth cookie must be Secure');
@@ -34,7 +34,7 @@ async function signup(){
  const jar=new Map(),email=randomUUID()+'@example.test',password='Synthetic-CI-'+randomUUID();
  const body={name:'Synthetic TLS Test',email,password};
  assert.equal((await request('/api/auth/sign-up/email',body,jar,{'x-oylik-preview-invite':'0'.repeat(64)})).status,403);
- const r=await request('/api/auth/sign-up/email',body,jar,{'x-oylik-preview-invite':invite});json(r,200);applyCookies(r,jar);assert.ok(jar.size);
+ const r=await request('/api/auth/sign-up/email',body,jar,{'x-oylik-preview-invite':invite,'x-oylik-device-proxy':'external-spoof-must-be-overwritten','x-forwarded-host':'wrong.example.org','x-forwarded-proto':'http'});json(r,200);applyCookies(r,jar);assert.ok(jar.size);
  assert.equal((await request('/api/workspaces',{type:'PERSONAL'},jar)).status,401);
  const notice=json(await request('/api/legal',undefined,jar),200);assert.equal(notice.accepted,false);assert.deepEqual(notice.documents,PREVIEW_DOCUMENTS);
  const acceptance={version:notice.version,termsHash:notice.termsHash,privacyHash:notice.privacyHash,termsAccepted:true,privacyAcknowledged:true};

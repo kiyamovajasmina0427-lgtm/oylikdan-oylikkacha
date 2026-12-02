@@ -50,6 +50,7 @@ pg_gid="$(docker run --rm --entrypoint id "$postgres_image" -g postgres)"
 sudo chown "$pg_uid:$pg_gid" "$work/db/privkey.pem"
 # Extend trust only in a disposable CI derivative, never in the deployable image.
 cp "$work/ca.crt" "$work/trust/ci-root.crt"
+chmod 644 "$work/trust/ci-root.crt"
 cat > "$work/trust/Dockerfile" <<EOF
 FROM $app
 USER root
@@ -59,7 +60,7 @@ ENV NODE_EXTRA_CA_CERTS=/usr/local/share/ca-certificates/oylik-ci-root.crt
 USER node
 EOF
 docker build -t "$app-ci-tls" "$work/trust"
-secret="$(openssl rand -hex 32)"; invite="$(openssl rand -hex 32)"
+secret="$(openssl rand -hex 32)"; invite="$(openssl rand -hex 32)"; proxy_token="$(openssl rand -hex 32)"
 bootstrap="$(openssl rand -hex 24)"; runtime="$(openssl rand -hex 24)"
 printf '%s' "$bootstrap" > "$work/bootstrap-password"
 printf '%s' "$invite" > "$work/invite"
@@ -68,6 +69,7 @@ POSTGRES_IMAGE=$postgres_image
 NGINX_IMAGE=$nginx_image
 APP_IMAGE=$app
 PREVIEW_HOST=device-test.example.org
+DEVICE_PROXY_TOKEN=$proxy_token
 DB_TLS_HOST=db-preview.example.org
 DB_TLS_DIR=$work/db
 WEB_TLS_DIR=$work/web
@@ -95,6 +97,7 @@ OYLIK_DEVICE_TEST_UNTIL=$until_utc
 BETTER_AUTH_URL=https://device-test.example.org
 BETTER_AUTH_SECRET=$secret
 OYLIK_PREVIEW_INVITE=$invite
+OYLIK_DEVICE_PROXY_TOKEN=$proxy_token
 DATABASE_URL=postgresql://$db_user:$db_password@db-preview.example.org:5432/oylik_device_test?sslmode=require&sslaccept=strict
 NEXT_TELEMETRY_DISABLED=1
 EOF

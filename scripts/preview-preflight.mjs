@@ -1,7 +1,8 @@
+import {deviceProxyConfigured} from '../shared/security/device-proxy.mjs';
 import {isHostedPreview,isHostedDeviceTest,financialWritesAllowed,mobileProtocolTestEnabled} from '../shared/environment.mjs';
 import {preflightProblems} from '../shared/security/preview-preflight.mjs';
 import {inspectPreviewDatabase} from './preview-db-inspect.mjs';
-if((!isHostedPreview(process.env)&&!isHostedDeviceTest(process.env))||financialWritesAllowed(process.env)||mobileProtocolTestEnabled(process.env)){
+if((!isHostedPreview(process.env)&&!isHostedDeviceTest(process.env))||(isHostedDeviceTest(process.env)&&!deviceProxyConfigured(process.env))||financialWritesAllowed(process.env)||mobileProtocolTestEnabled(process.env)){
  console.error('FAIL: isolated HTTPS preview configuration required');process.exit(1)
 }
 const {PrismaClient}=await import('@prisma/client');
