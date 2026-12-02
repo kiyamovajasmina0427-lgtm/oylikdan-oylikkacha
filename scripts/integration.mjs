@@ -12,6 +12,13 @@ assert.equal(await create('PERSONAL',a),personal);
 assert.equal((await req('/api/finance?workspace='+personal,undefined,b)).status,404);
 assert.equal((await req('/api/finance?workspace='+family)).status,401);
 console.log('PASS isolation and auth');
+for(const [body,contentType,status] of [['{}','text/plain',415],['[]','application/json',400],[JSON.stringify({padding:'x'.repeat(17000)}),'application/json',413]]){
+ for(const path of ['/api/family','/api/protection']){
+  const response=await fetch(base+path,{method:'POST',headers:{origin:base,'content-type':contentType,cookie:a},body});
+  assert.equal(response.status,status,path+' bounded JSON');
+ }
+}
+console.log('PASS family and protection bounded JSON');
 const {token}=await json(await req('/api/family',{action:'invite',workspace:family},a),200);
 await json(await req('/api/family',{action:'accept',token},b),200);
 assert.equal((await req('/api/family',{action:'accept',token},b)).status,400);

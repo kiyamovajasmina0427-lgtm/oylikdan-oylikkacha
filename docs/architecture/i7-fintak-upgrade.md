@@ -1,0 +1,16 @@
+# I7 — Fintak product upgrade
+
+Base: I6 physical phone candidate 80715c80. User selected family-wallet logo concept 3. I6 loopback APK and backend remain the reference for the successful user-reported physical smoke test; detailed per-feature results were not recorded.
+
+## First slice
+- Update visible Fintak naming in selected web, PWA and Android surfaces; preserve application IDs, env keys, database names, authentication cookie namespace and legacy internal identifiers for compatibility. This is not a complete rename or logo installation.
+- Family and protection POST routes now use the existing bounded JSON parser. HTTP integration cases assert wrong media type, array and oversized body rejection. CI and phone validation pending.
+
+## Product requirements / release gates
+- Student: separately identifiable panel, stipend and irregular income, tuition/rent/transport/food categories, daily limit and emergency reserve, forecast to next income, goals and education. Student Protect must retain explicit consent and must not imply real identity verification. Do not infer eligibility from a UI selection.
+- Family: owner/member permissions enforced on server, invite expiry/replay, member revocation, separate shared and personal data, contribution calculation, shared goals and recurring obligations. Negative tests for cross-workspace reads/writes and revoked members.
+- Demo accounts: independent synthetic personal, student, family owner and family member; create only in an explicitly isolated loopback test environment, generated unique passwords, no credentials committed, no admin grants, no production login shortcut. Seed through normal authentication and membership APIs. Verify login and isolation for each role.
+- UX: distinct profile navigation, separate routes, touch targets, contrast, dark mode, empty/error/loading states, Uzbek copy, approved logo in launcher/splash/web and PWA. Keep application ID until migration explicitly planned.
+- Security: dependency/SAST review, session lifecycle, request bounds, origin checks, membership and consent, idempotency/ledger integrity, release signing and TLS. No real payment/identity provider claims.
+- CI: unit, Prisma validation, production build, integration, Android compile/security, browser evidence and physical rerun. No release approval without evidence.
+- Keep main, Render and Hetzner untouched. I6 runner intentionally rejects changed source; prepare a separately scoped I7 runner after Android/backend versions are matched. Never bypass I6 lineage check or modify a live test checkout.

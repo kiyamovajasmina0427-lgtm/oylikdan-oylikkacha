@@ -17,7 +17,7 @@ android {
   targetSdk 35
   buildConfigField 'String', 'TEST_ORIGIN', '"'+(hosted?deviceOrigin:'http://127.0.0.1:3000')+'"'
   buildConfigField 'boolean', 'HOSTED_TEST', hosted.toString()
-  manifestPlaceholders = [networkConfig:hosted?'@xml/network_security_hosted':'@xml/network_security_config',testLabel:hosted?'OYLIK+ Device TEST':'OYLIK+ Connected TEST']
+  manifestPlaceholders = [networkConfig:hosted?'@xml/network_security_hosted':'@xml/network_security_config',testLabel:hosted?'Fintak Device TEST':'Fintak Connected TEST']
   if(hosted) applicationIdSuffix '.hosted'
   versionCode 4
   versionName hosted?'0.3-device-test':'0.3-connected-test'
