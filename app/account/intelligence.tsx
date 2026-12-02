@@ -1,7 +1,7 @@
 'use client';
 import {useState} from 'react';import {analyzeExpenses,splitContribution,rescuePlan} from '../../lib/insights.mjs';import type {ExpenseInput} from '../../lib/insights.mjs';import type {Forecast} from '../../lib/finance.mjs';
 type Data={entries:ExpenseInput[];today:string;forecast:Forecast|null;profile:{dailySpend:number;reserve:number}|null;balance:number};
-const fmt=(n:number)=>new Intl.NumberFormat('uz-UZ').format(n)+' so‘m';
+import {money as fmt} from '../../lib/money';
 const topics=[['budget','Budjetni rejalash'],['rescue','Qutqaruv rejasi'],['expenses','Xarajatni qisqartirish'],['family','Oilaviy budjet'],['savings','Jamg‘arma']];
 export default function Intelligence({workspace,family,data}:{workspace:string;family:boolean;data:Data}){const analysis=analyzeExpenses(data.entries,data.today),rescue=rescuePlan(data.forecast,data.profile?.dailySpend??0);const [topic,T]=useState('budget'),[external,X]=useState(false),[answer,A]=useState<{source:string;text:string}|null>(null),[busy,B]=useState(false),[err,E]=useState(''),[total,S]=useState('2000000'),[income,I]=useState(['6000000','4000000']),[mode,M]=useState<'equal'|'proportional'>('proportional');
 let split:ReturnType<typeof splitContribution>|null=null;try{split=splitContribution(Number(total),income.map(Number),mode)}catch{}

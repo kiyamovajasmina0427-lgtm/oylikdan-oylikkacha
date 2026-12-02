@@ -1,13 +1,13 @@
 'use client';
-import {useEffect,useState} from 'react';import {createAuthClient} from 'better-auth/react';import {forecast} from '../../lib/finance.mjs';import type {Forecast,Flow} from '../../lib/finance.mjs';import './panel.css';import Intelligence from './intelligence';
+import {useEffect,useState} from 'react';import {createAuthClient} from 'better-auth/react';import {forecast} from '../../lib/finance.mjs';import type {Forecast,Flow} from '../../lib/finance.mjs';import './panel.css';import {money} from '../../lib/money';import Intelligence from './intelligence';
 type Workspace={id:string;name:string;type:'PERSONAL'|'FAMILY';role:'OWNER'|'MEMBER'};
 type Profile={openingBalance:number;reserve:number;payday:string;dailySpend:number};
 type Entry=Flow&{id:string;name:string;category:string;canDelete:boolean};
 type Plan=Flow&{id:string;name:string};
 type Goal={id:string;name:string;target:number;saved:number};
 type Data={profile:Profile|null;entries:Entry[];planned:Plan[];members:{role:string;user:{name:string}}[];goals:Goal[];balance:number;forecast:Forecast|null;role:string;today:string};
-const auth=createAuthClient();const fmt=(n:number)=>new Intl.NumberFormat('uz-UZ').format(n)+' so‘m';
-async function post(url:string,body:object){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(j.error||'So‘rov bajarilmadi');return j}
+const auth=createAuthClient();const fmt=money;
+async function post(url:string,body:object){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({error:'Server xatosi ('+r.status+')'}));if(!r.ok)throw Error(j.error||'So‘rov bajarilmadi');return j}
 function Fields({onSubmit,children,label='Saqlash',busy=false}:{onSubmit:(f:FormData)=>void;children:React.ReactNode;label?:string;busy?:boolean}){return <form className="accountform" onSubmit={e=>{e.preventDefault();onSubmit(new FormData(e.currentTarget))}}>{children}<button className="primary" disabled={busy}>{label}</button></form>}
 const str=(f:FormData,k:string)=>String(f.get(k)||'');const num=(f:FormData,k:string)=>Number(f.get(k)||0);
 export default function Panel({name,workspaces}:{name:string;workspaces:Workspace[]}){const [id,I]=useState(workspaces[0]?.id||'');const [data,D]=useState<Data|null>(null);const [loaded,Q]=useState('');const [error,E]=useState('');const [busy,B]=useState(false);const [price,P]=useState('');const [token,T]=useState('');const [refresh,R]=useState(0);
