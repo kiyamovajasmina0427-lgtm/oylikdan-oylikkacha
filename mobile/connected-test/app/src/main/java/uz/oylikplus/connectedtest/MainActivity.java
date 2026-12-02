@@ -66,7 +66,7 @@ public final class MainActivity extends Activity {
  private void startupBlocked(String code,Throwable failure){
   startupReady=false;locked=true;foreground=false;
   // Never display stack traces, credentials, account state or financial data.
-  android.util.Log.e("OYLIKStartup",code+" API="+android.os.Build.VERSION.SDK_INT+" "+failure.getClass().getSimpleName());
+  // The fixed diagnostic code is displayed only on the local error screen; no log output.
   LinearLayout safe=new LinearLayout(this);safe.setOrientation(LinearLayout.VERTICAL);
   int padding=dp(24);safe.setPadding(padding,padding,padding,padding);
   safe.setGravity(Gravity.CENTER_VERTICAL);safe.setBackgroundColor(Color.WHITE);
