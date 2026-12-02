@@ -256,24 +256,24 @@ public final class MainActivity extends Activity {
  private static final String[] CONSENT_SCOPES={"finance.summary.read","student.risk.read","student.notification.read","student.help.read"};
  private static final String[] CONSENT_LABELS={"Budjet xulosasi","Moliyaviy xavf","Himoya bildirishnomalari","Yordam so‘rovi xulosasi"};
  private String consentLabel(String scope){for(int i=0;i<CONSENT_SCOPES.length;i++)if(CONSENT_SCOPES[i].equals(scope))return CONSENT_LABELS[i];return "Noma’lum doira";}
- private void consentChange(JSONObject data){run(()->{api.request("/api/security",data);readWorkspaces();},()->{if(!foreground||locked){show("student-consent");return;}show("student-consent");loadStudentConsent();});}
+ private void consentChange(Object... data){run(()->{api.request("/api/security",json(data));readWorkspaces();},()->{if(!foreground||locked){show("student-consent");return;}show("student-consent");loadStudentConsent();});}
  private void loadStudentConsent(){final JSONObject[] result={null};run(()->{result[0]=api.request("/api/security",null);},()->{if(!foreground||locked||!"student-consent".equals(screen))return;show("student-consent");renderStudentConsent(result[0]);});}
  private void renderStudentConsent(JSONObject data){
   String own=data.optString("userId");TextView testId=text("Sizning test ID: "+own,14,INK,false);testId.setTextIsSelectable(true);add(body,testId,10);
   JSONObject identity=data.optJSONObject("identity");
   if(identity==null){add(body,text("OneID/MyID haqiqiy xizmat emas. Faqat test rolini tanlang; bu rasmiy identifikatsiya hisoblanmaydi.",14,MUTED,false),8);
-   add(body,button("Talaba (OneID DEMO)",()->confirmAction("Sun’iy talaba profilini yaratish?",()->consentChange(json("action","simulateIdentity","role","STUDENT","provider","ONEID"))),true),8);
-   add(body,button("Yordamchi (MyID DEMO)",()->confirmAction("Sun’iy yordamchi profilini yaratish?",()->consentChange(json("action","simulateIdentity","role","SUPPORTER","provider","MYID"))),false),8);
+   add(body,button("Talaba (OneID DEMO)",()->confirmAction("Sun’iy talaba profilini yaratish?",()->consentChange("action","simulateIdentity","role","STUDENT","provider","ONEID")),true),8);
+   add(body,button("Yordamchi (MyID DEMO)",()->confirmAction("Sun’iy yordamchi profilini yaratish?",()->consentChange("action","simulateIdentity","role","SUPPORTER","provider","MYID")),false),8);
   }else if("STUDENT".equals(identity.optString("role"))){
    EditText recipient=field("Yordamchining test ID si","",InputType.TYPE_CLASS_TEXT);
    Spinner scopes=new Spinner(this);scopes.setContentDescription("Rozilik doirasi");scopes.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,CONSENT_LABELS));add(body,scopes,8);
-   add(body,button("Rozilik so‘rovini yuborish",()->{String id=value(recipient);if(id.isEmpty()||id.length()>128||own.equals(id)){status.setText("Yordamchi ID sini tekshiring.");return;}String scope=CONSENT_SCOPES[scopes.getSelectedItemPosition()];confirmAction("Faqat "+consentLabel(scope)+" doirasida yordamchiga rozilik so‘rovi yuborilsinmi?",()->consentChange(json("action","requestConsent","recipientId",id,"scope",scope)));},true),12);
+   add(body,button("Rozilik so‘rovini yuborish",()->{String id=value(recipient);if(id.isEmpty()||id.length()>128||own.equals(id)){status.setText("Yordamchi ID sini tekshiring.");return;}String scope=CONSENT_SCOPES[scopes.getSelectedItemPosition()];confirmAction("Faqat "+consentLabel(scope)+" doirasida yordamchiga rozilik so‘rovi yuborilsinmi?",()->consentChange("action","requestConsent","recipientId",id,"scope",scope));},true),12);
   }
   JSONArray grants=data.optJSONArray("grants");if(grants==null||grants.length()==0){add(body,text("Roziliklar yo‘q.",14,MUTED,false),8);return;}
   for(int i=0;i<grants.length();i++){JSONObject g=grants.optJSONObject(i);if(g==null)continue;String id=g.optString("id"),scope=g.optString("scope"),state=g.optString("status"),subject=g.optString("subjectId");boolean recipient=own.equals(g.optString("recipientId")),active=g.optBoolean("effectiveActive");String label=consentLabel(scope);if(id.isEmpty())continue;
    add(body,text(label+" · "+(recipient?"Kiruvchi":"Chiquvchi")+" · "+(active?"Faol":"PENDING".equals(state)?"Kutilmoqda":"REVOKED".equals(state)?"Bekor qilingan":"Faol emas"),16,INK,true),6);add(body,text("Amal qilish muddati: "+g.optString("expiresAt"),12,MUTED,false),8);
-   if(recipient&&"PENDING".equals(state))add(body,button("Qabul qilish",()->confirmAction(label+" roziligini qabul qilasizmi?",()->consentChange(json("action","acceptConsent","id",id))),true),6);
-   if("PENDING".equals(state)||"ACTIVE".equals(state))add(body,button("Rozilikni bekor qilish",()->confirmAction("Ulashish huquqi bekor qilinsinmi?",()->consentChange(json("action","revokeConsent","id",id))),false),6);
+   if(recipient&&"PENDING".equals(state))add(body,button("Qabul qilish",()->confirmAction(label+" roziligini qabul qilasizmi?",()->consentChange("action","acceptConsent","id",id)),true),6);
+   if("PENDING".equals(state)||"ACTIVE".equals(state))add(body,button("Rozilikni bekor qilish",()->confirmAction("Ulashish huquqi bekor qilinsinmi?",()->consentChange("action","revokeConsent","id",id)),false),6);
    if(recipient&&active)add(body,button("Ruxsat etilgan xulosani ko‘rish",()->readStudentSummary(subject,scope),false),10);
   }
  }
