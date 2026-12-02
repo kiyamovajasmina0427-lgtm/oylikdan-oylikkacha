@@ -21,9 +21,9 @@ app.set(key("usesCleartextTraffic"), "false")
 tree.write(manifest, encoding="utf-8", xml_declaration=True)
 gradle = Path("android/app/build.gradle")
 text = gradle.read_text()
-text, n = re.subn(r'\bversionCode\s+\d+', 'versionCode 10002', text)
+text, n = re.subn(r'\bversionCode\s+\d+', 'versionCode 10003', text)
 assert n == 1, "Unexpected versionCode template"
-text, n = re.subn(r'\bversionName\s+["\x27][^"\x27]+["\x27]', 'versionName "1.0.0-rc.2"', text)
+text, n = re.subn(r'\bversionName\s+["\x27][^"\x27]+["\x27]', 'versionName "1.0.0-rc.3"', text)
 assert n == 1, "Unexpected versionName template"
 gradle.write_text(text)
 print("PASS native source manifest hardening and RC version")
