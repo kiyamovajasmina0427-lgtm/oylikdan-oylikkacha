@@ -1,21 +1,23 @@
 name: H7 source and history security audit
 on:
+  push:
+    branches: ['feature/i7-fintak-upgrade']
   pull_request:
     branches: ['feature/package-e-product-rebuild']
 permissions:
   contents: read
 concurrency:
-  group: security-deep-${{ github.event.pull_request.number }}
+  group: security-deep-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   audit:
-    if: (github.head_ref == 'feature/h-security-hardening' || github.head_ref == 'feature/i1-integrated-release-candidate' || github.head_ref == 'feature/i3-device-test-readiness') && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || (github.head_ref == 'feature/h-security-hardening' || github.head_ref == 'feature/i1-integrated-release-candidate' || github.head_ref == 'feature/i3-device-test-readiness') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Prepare redacted evidence

@@ -1,6 +1,6 @@
 {
   "appId": "uz.oylikplus.demo",
-  "appName": "OYLIK+ Demo",
+  "appName": "Fintak Demo",
   "webDir": "../out",
   "server": {
     "androidScheme": "https",

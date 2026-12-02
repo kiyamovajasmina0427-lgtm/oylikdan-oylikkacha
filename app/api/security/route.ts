@@ -1,3 +1,4 @@
+import {readBoundedJson} from '../../../shared/security/request-body.mjs';
 import {prisma} from '../../../lib/db';
 import {session,originOK} from '../../../lib/guard';
 import {consumeRate} from '../../../lib/security-rate';
@@ -55,7 +56,7 @@ export async function POST(req:Request){
  const s=await session(req);if(!s)return reply({error:'Unauthorized'},401);
  if(!originOK(req))return reply({error:'Forbidden'},403);
  if(!(await consumeRate('security-write',s.user.id,30)))return reply({error:'Rate limited'},429);
- const b=await req.json().catch(()=>null);if(!b)return reply({error:'Invalid request'},400);
+ const parsed=await readBoundedJson(req);if(!parsed.ok)return reply({error:'Invalid request body'},parsed.status);const b=parsed.body;
  const actor=s.user.id,now=new Date();
  try{
  if(b.action==='simulateIdentity'){

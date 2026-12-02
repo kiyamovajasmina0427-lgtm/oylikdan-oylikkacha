@@ -1,21 +1,23 @@
 name: Security hardening evidence
 on:
+  push:
+    branches: ['feature/i7-fintak-upgrade']
   pull_request:
     branches: ['feature/package-e-product-rebuild']
 permissions:
   contents: read
 concurrency:
-  group: security-hardening-${{ github.event.pull_request.number }}
+  group: security-hardening-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   security:
-    if: (github.head_ref == 'feature/h-security-hardening' || github.head_ref == 'feature/i1-integrated-release-candidate' || github.head_ref == 'feature/i3-device-test-readiness') && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || (github.head_ref == 'feature/h-security-hardening' || github.head_ref == 'feature/i1-integrated-release-candidate' || github.head_ref == 'feature/i3-device-test-readiness') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:

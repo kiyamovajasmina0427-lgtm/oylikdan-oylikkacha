@@ -1,7 +1,7 @@
 name: OYLIK checks
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/i7-fintak-upgrade']
   pull_request:
     branches: [main, 'feature/package-e-product-rebuild']
 permissions:
@@ -81,6 +81,7 @@ jobs:
           node scripts/security-slice-check.mjs
           npm run test:integration
           node scripts/security-foundation-integration.mjs
+          node scripts/i7-demo-accounts.mjs
           node scripts/smart-finance-integration.mjs
           node scripts/finance-a2-integration.mjs
           node scripts/ledger-db-invariants.mjs
