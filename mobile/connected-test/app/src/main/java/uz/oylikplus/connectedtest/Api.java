@@ -1,0 +1,45 @@
+package uz.oylikplus.connectedtest;
+
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import org.json.JSONObject;
+
+/** Isolated local CI transport only. No configurable host, credential persistence, redirect or remote origin. */
+final class Api {
+ static final String ORIGIN = "http://127.0.0.1:3000";
+ private final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER);
+ private static final Set<String> PATHS = Set.of("/api/auth/sign-up/email", "/api/auth/sign-in/email", "/api/auth/sign-out", "/api/auth/get-session", "/api/workspaces", "/api/finance", "/api/assistant", "/api/native-test/simulate", "/api/native-test/contribution", "/api/smart-finance", "/api/protection");
+ static final class Failure extends Exception {
+  final int status;
+  Failure(int status) { super("Request failed"); this.status = status; }
+ }
+ synchronized void clear() { cookies.getCookieStore().removeAll(); }
+ synchronized JSONObject request(String path, JSONObject body) throws Exception {
+  URI uri = URI.create(ORIGIN + path);
+  if (!ORIGIN.equals(uri.getScheme()+"://"+uri.getRawAuthority()) || !PATHS.contains(uri.getPath()) || uri.getFragment()!=null) throw new SecurityException("Local test origin only");
+  HttpURLConnection c = (HttpURLConnection) uri.toURL().openConnection();
+  try {
+   c.setConnectTimeout(12000); c.setReadTimeout(12000); c.setInstanceFollowRedirects(false); c.setUseCaches(false);
+   c.setRequestMethod(body == null ? "GET" : "POST");
+   c.setRequestProperty("Accept","application/json");
+   c.setRequestProperty("Origin",ORIGIN);
+   for (Map.Entry<String,List<String>> h : cookies.get(uri, Collections.emptyMap()).entrySet())
+    for(String v:h.getValue()) c.addRequestProperty(h.getKey(),v);
+   if(body!=null) {
+    byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);
+    c.setDoOutput(true); c.setRequestProperty("Content-Type","application/json"); c.setFixedLengthStreamingMode(bytes.length);
+    try(OutputStream out=c.getOutputStream()){out.write(bytes);}
+   }
+   int status=c.getResponseCode();
+   if(status<200 || status>=300) throw new Failure(status);
+   cookies.put(uri,c.getHeaderFields());
+   try(InputStream in=c.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()){
+    byte[] buf=new byte[4096]; int n;
+    while((n=in.read(buf))!=-1){ if(out.size()+n>1048576)throw new IOException("Response limit"); out.write(buf,0,n); }
+    return new JSONObject(out.toString("UTF-8"));
+   }
+  } finally { c.disconnect(); }
+ }
+}

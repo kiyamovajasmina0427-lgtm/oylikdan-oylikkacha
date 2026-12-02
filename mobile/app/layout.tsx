@@ -1,4 +1,5 @@
 import type {Metadata,Viewport} from 'next';
+import '../../shared/ui/brand.css';
 import '../../shared/ui/design.css';
 import './mobile.css';
 export const metadata:Metadata={title:'OYLIK+ DEMO',description:'Synthetic offline financial demo',robots:{index:false,follow:false}};
