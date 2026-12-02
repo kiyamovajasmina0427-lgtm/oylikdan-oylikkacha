@@ -10,7 +10,7 @@ import org.json.JSONObject;
 final class Api {
  static final String ORIGIN = "http://127.0.0.1:3000";
  private final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER);
- private static final Set<String> PATHS = Set.of("/api/auth/sign-up/email", "/api/auth/sign-in/email", "/api/auth/sign-out", "/api/auth/get-session", "/api/workspaces", "/api/finance");
+ private static final Set<String> PATHS = Set.of("/api/auth/sign-up/email", "/api/auth/sign-in/email", "/api/auth/sign-out", "/api/auth/get-session", "/api/workspaces", "/api/finance", "/api/assistant", "/api/native-test/simulate");
  static final class Failure extends Exception {
   final int status;
   Failure(int status) { super("Request failed"); this.status = status; }
