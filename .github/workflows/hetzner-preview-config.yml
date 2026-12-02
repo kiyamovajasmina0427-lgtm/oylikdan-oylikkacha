@@ -1,0 +1,42 @@
+name: Hetzner preview configuration checks
+on:
+  pull_request:
+    branches: ['feature/package-e-product-rebuild']
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: (github.head_ref == 'feature/g2-hosted-device-test' || github.head_ref == 'feature/i1-integrated-release-candidate' || github.head_ref == 'feature/i3-device-test-readiness') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate local configuration only
+        working-directory: infra/hetzner
+        run: |
+          set -euo pipefail
+          export PREVIEW_HOST=preview.example.org DB_TLS_HOST=db-preview.example.org
+          export POSTGRES_IMAGE=postgres:16@sha256:$(printf 'a%.0s' {1..64})
+          export NGINX_IMAGE=nginx:stable@sha256:$(printf 'b%.0s' {1..64})
+          export APP_IMAGE=local/oylik-preview:${GITHUB_SHA}
+          export DB_TLS_DIR=/tmp/oylik-ci-db-tls WEB_TLS_DIR=/tmp/oylik-ci-web-tls
+          export DB_BOOTSTRAP_PASSWORD_FILE=/tmp/oylik-ci-not-a-secret
+          printf 'synthetic-ci-placeholder' > "$DB_BOOTSTRAP_PASSWORD_FILE"
+          cp app.env.example .env.preview-app
+          cp app.env.example .env.preview-bootstrap
+          node validate-config.mjs
+          bash -n backup.sh
+          node --check bootstrap-fresh.mjs
+          docker compose -f compose.yml --profile operator config --quiet
+          export DEVICE_PROXY_TOKEN=$(printf 'c%.0s' {1..64})
+          cp device.env.example .env.device-app
+          cp device.env.example .env.device-bootstrap
+          bash -n backup-device-test.sh
+          docker compose -f compose.device-test.yml --profile operator config --quiet
+          echo 'PASS compose syntax only; no remote deployment, real secret, or TLS verification'

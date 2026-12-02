@@ -1,0 +1,17 @@
+# I3 — Physical Android readiness (draft; no server or phone contacted)
+Parent I2 rehearsal commit 9ec3979efd241ec4b5485f7bc504c5cf1b04e7a8; I2 CI still running at branch creation. This separate draft does not cancel parent CI. No merge or deployment. Do not approve if I2 fails. I1 exact earlier SHA 41a60b50ebe75c34f0209c530ddaa69bdf506d10 passed all six gates.
+
+## Lint triage
+I1 release lint 0 errors, 69 warnings: 66 SetTextI18n (Uzbek inline strings; translation resources still pending), 1 DataExtractionRules, 1 MissingApplicationIcon, 1 UnusedResources for loopback network config when compiling hosted. Add explicit Android 12+ cloud/device-transfer exclusions and legacy exclusions plus a temporary test icon; actual Android backup behavior must be tested. Keep the loopback resource because local build uses it. No suppressions. Do not claim new lint count until new CI passes.
+
+## Exact artifact
+Only after approval of actual isolated HTTPS server, clean checkout of reviewed exact SHA, Android SDK 35/build-tools 35.0.0, Gradle 8.11.1, Java 21. Run scripts/device-test-build.sh EXPECTED_COMMIT HTTPS_ORIGIN /absolute/new-output-directory. Verify generated SHA256SUMS, signature certificate and package. The script only compiles; never deploys or installs. Debug signed synthetic APK; do not distribute as production. Template example.org and unsigned R8 artifacts are not actual hosted-device release. Do not install over unrelated apps or uninstall existing data without owner permission. Use authorized USB device and one explicit serial locally; never include device serial, account secrets or private logs in mentor evidence.
+
+## Manual acceptance (record PASS/FAIL/NOT RUN, date, source SHA, APK SHA, Android version and model; no PII)
+1. Installation and launch on Android API 30+; navigation independently opens home, budget, transactions, tools, payments, profile. No long-scroll multiplexing; safe insets and keyboard.
+2. Register only synthetic invited account; wrong invite/non-test email denied. Read both canonical documents; missing consent denied. Login again, PIN creation/rejection of trivial PIN.
+3. Create personal budget, income/expense; refresh; independent web session sees identical balance/forecast and read-only UI. Cross-workspace access denied. Confirm no real funds/providers; hosted protection/V2 restrictions explicitly shown.
+4. Network interruption during write: retry exact request in same process, check one receipt and one balance effect. Kill/relaunch: login required; inspect server balance before repeating ambiguous write. No cross-process retry guarantee.
+5. Background/foreground, recent apps, task switch, screen off and rotate; no finance exposure until PIN plus server validation. Screenshot/recording and overlay blocking; do not disable FLAG_SECURE for evidence. Five wrong PIN attempts sign out. Actual enrolled strong biometric opt-in/unlock, cancel, PIN fallback, enrollment change invalidates key, logout clears opt-in. Expired/revoked session and offline unlock fail closed. Verify real device behavior, not only emulator.
+6. Check system backup/transfer policy on available authorized hardware; no credential or financial payload exported. Logout local and remote status accurately reported. Confirm device-test expiry, HTTP/wrong cert rejection using isolated approved endpoints only.
+7. Record failures, prioritize blockers, retest exact final artifact. No real account, transaction, ID document or bank integration. Physical device runtime and public TLS remain unverified until actual results.

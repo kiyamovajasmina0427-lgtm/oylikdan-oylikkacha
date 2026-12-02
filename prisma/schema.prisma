@@ -85,6 +85,7 @@ model Workspace {
  financeCycle FinanceCycle?
  financePlans FinancePlan[]
  financeImport FinanceImport?
+ legacyReceipts LegacyFinanceReceipt[]
 }
 model Membership {
  userId String
@@ -405,4 +406,15 @@ model MobilePreviewGrant {
  revokedAt DateTime?
  @@index([sessionId])
  @@index([expiresAt])
+}
+
+// Successful legacy synthetic finance requests; same transaction as the write.
+model LegacyFinanceReceipt {
+ workspaceId String
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+ actorId String
+ key String
+ fingerprint String
+ createdAt DateTime @default(now())
+ @@id([workspaceId,actorId,key])
 }
