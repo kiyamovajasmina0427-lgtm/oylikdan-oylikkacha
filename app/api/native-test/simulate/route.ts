@@ -2,6 +2,7 @@ import {prisma} from '../../../../lib/db';
 import {session,originOK,membership,fail,domainRate,today,moneyOK} from '../../../../lib/guard';
 import {allowTestRequest} from '../../../../shared/environment.mjs';
 import {forecast} from '../../../../lib/finance.mjs';
+import {workspaceAllows} from '../../../../shared/security/workspace-policy.mjs';
 export const dynamic='force-dynamic';
 // Local synthetic test only. Never modify the ledger, reserve or payment state.
 export async function POST(req:Request){
@@ -11,7 +12,7 @@ export async function POST(req:Request){
  if(!await domainRate(s.user.id,'native-simulate',30))return fail('Rate limited',429);
  const b=await req.json().catch(()=>null);
  if(typeof b?.workspace!=='string'||b.workspace.length>128||!moneyOK(b.amount,1))return fail('Invalid input',400);
- const m=await membership(s.user.id,b.workspace);if(!m)return fail('Not found',404);
+ const m=await membership(s.user.id,b.workspace);if(!m||!workspaceAllows(m.role,'read'))return fail('Not found',404);
  const data=await prisma.workspace.findFirst({where:{id:b.workspace,members:{some:{userId:s.user.id}}},select:{profile:true,entries:{select:{kind:true,amount:true}},planned:{select:{kind:true,amount:true,date:true}}}});
  if(!data?.profile)return fail('Budget required',409);
  const balance=data.profile.openingBalance+data.entries.reduce((n,e)=>n+(e.kind==='INCOME'?e.amount:-e.amount),0);
