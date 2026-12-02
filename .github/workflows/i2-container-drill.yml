@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   drill:
-    if: github.head_ref == 'feature/i1-integrated-release-candidate' && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'feature/i1-integrated-release-candidate' || github.head_ref == 'feature/i3-device-test-readiness') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:

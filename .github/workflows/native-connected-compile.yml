@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compile:
-    if: (github.head_ref == 'feature/h-security-hardening' || github.head_ref == 'feature/i1-integrated-release-candidate') && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'feature/h-security-hardening' || github.head_ref == 'feature/i1-integrated-release-candidate' || github.head_ref == 'feature/i3-device-test-readiness') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -29,6 +29,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Verify backup and physical-test build configuration
+        run: |
+          python3 scripts/device-test-manifest-check.py
+          bash -n scripts/device-test-build.sh
       - name: Native route and palette checks (no emulator)
         run: |
           mkdir -p /tmp/native-style-check
