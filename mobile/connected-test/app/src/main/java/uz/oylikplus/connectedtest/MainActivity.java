@@ -33,6 +33,11 @@ public final class MainActivity extends Activity {
  private String screen="login";
  private volatile JSONObject finance;
  private String workspaceType="PERSONAL";
+ private boolean studentProfile=false;
+ private JSONArray availableWorkspaces=new JSONArray();
+ private boolean isStudent(){return studentProfile&&"PERSONAL".equals(workspaceType);}
+ private boolean workspaceOwner(){return finance!=null&&"OWNER".equals(finance.optString("role"));}
+ private String profileLabel(){return "FAMILY".equals(workspaceType)?(workspaceOwner()?"Oila · Administrator":"Oila · A’zo"):isStudent()?"Student · Sinov profili":"Shaxsiy";}
  private String accountName="",accountEmail="";
  private JSONObject policy;
  private boolean demoCardAdded=false;
@@ -143,7 +148,7 @@ public final class MainActivity extends Activity {
  }
  private void showAuth(boolean register){
   if(register&&(!demoIdentityReviewed||!demoPhoneReviewed)){showIdentityOptions();return;}
-  if(!register){demoIdentityReviewed=false;demoPhoneReviewed=false;pin.clear();locked=true;disableBiometrics();accountName="";accountEmail="";policy=null;demoCardAdded=false;demoReceipts.clear();}screen=register?"register":"login";base(register?"Ro‘yxatdan o‘tish":"Tizimga kirish",false);
+  if(!register){demoIdentityReviewed=false;demoPhoneReviewed=false;pin.clear();locked=true;disableBiometrics();accountName="";accountEmail="";studentProfile=false;availableWorkspaces=new JSONArray();policy=null;demoCardAdded=false;demoReceipts.clear();}screen=register?"register":"login";base(register?"Ro‘yxatdan o‘tish":"Tizimga kirish",false);
   add(body,text("Sinov serveri • faqat @example.test akkauntlari. Haqiqiy shaxsiy ma’lumot kiritmang.",14,MUTED,false),16);
   if(register)add(body,text("4 / 4  ·  Test akkaunti. Shaxs va telefon haqiqiy tasdiqlanmagan.",14,GREEN,true),12);
   EditText name=register?field("Ism","Demo Sinov",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_WORDS):null;
@@ -163,7 +168,9 @@ public final class MainActivity extends Activity {
 
  }
 
- private void openPersonal()throws Exception{String id=api.request("/api/workspaces",json("type","PERSONAL")).getString("id");JSONObject next=api.request("/api/finance?workspace="+java.net.URLEncoder.encode(id,"UTF-8"),null);workspace=id;finance=next;workspaceType="PERSONAL";}
+ private void readWorkspaces()throws Exception{JSONObject result=api.request("/api/workspaces",null);JSONArray list=result.getJSONArray("workspaces");studentProfile=result.optBoolean("student");availableWorkspaces=list;}
+ private void openWorkspace(String id,String type)throws Exception{if(!"PERSONAL".equals(type)&&!"FAMILY".equals(type))throw new IllegalArgumentException();JSONObject next=api.request("/api/finance?workspace="+java.net.URLEncoder.encode(id,"UTF-8"),null);workspace=id;finance=next;workspaceType=type;}
+ private void openPersonal()throws Exception{readWorkspaces();JSONObject selected=null;for(int i=0;i<availableWorkspaces.length();i++){JSONObject item=availableWorkspaces.getJSONObject(i);if(selected==null||"PERSONAL".equals(item.optString("type")))selected=item;if("PERSONAL".equals(item.optString("type")))break;}if(selected!=null){openWorkspace(selected.getString("id"),selected.getString("type"));return;}String id=api.request("/api/workspaces",json("type","PERSONAL")).getString("id");openWorkspace(id,"PERSONAL");readWorkspaces();}
  private void showConsent(){
   screen="consent";base("Sinov shartlari va maxfiylik",false);
   if(policy==null||!policy.optString("termsHash").matches("[a-f0-9]{64}")||!policy.optString("privacyHash").matches("[a-f0-9]{64}")||policy.optString("version").isEmpty()){add(body,text("Hujjatlar olinmadi. Qayta kiring.",16,MUTED,false),12);add(body,button("Chiqish",this::signOut,true),0);return;}
@@ -256,7 +263,7 @@ public final class MainActivity extends Activity {
  private void toolsBack(){add(body,button("Vositalarga qaytish",()->show("tools"),false),0);}
  private void confirmAction(String title,Runnable action){if(locked||!foreground||busy)return;if(confirmation!=null)confirmation.dismiss();confirmation=new android.app.AlertDialog.Builder(this).setMessage(title).setNegativeButton("Bekor qilish",null).setPositiveButton("Tasdiqlash",(d,w)->{if(!locked&&foreground&&!busy)action.run();}).create();confirmation.setOnDismissListener(d->confirmation=null);confirmation.show();confirmation.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);confirmation.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);}
  private void financeAction(String action,String id,String route){run(()->{api.request("/api/finance",json("workspace",workspace,"action",action,"id",id));refresh();},()->show(route));}
- private void switchWorkspace(String type){run(()->{String next=api.request("/api/workspaces",json("type",type)).getString("id");JSONObject nextFinance=api.request("/api/finance?workspace="+java.net.URLEncoder.encode(next,"UTF-8"),null);workspace=next;finance=nextFinance;workspaceType=type;},()->show("home"));}
+ private void switchWorkspace(String type){run(()->{String next=api.request("/api/workspaces",json("type",type)).getString("id");openWorkspace(next,type);readWorkspaces();},()->show("home"));}
  private void refresh()throws Exception{finance=api.request("/api/finance?workspace="+java.net.URLEncoder.encode(workspace,"UTF-8"),null);}
  private String money(long n){return String.format(Locale.US,"%,d",n).replace(',',' ')+" so‘m";}
  private void show(String target){if(workspace.isEmpty()||finance==null){showAuth(false);return;}if(locked||!foreground){resumeScreen=target;showGate();return;}screen=target;base(screenTitle(target),true);
@@ -264,22 +271,22 @@ public final class MainActivity extends Activity {
   if(target.equals("home")){
    LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(20),dp(18),dp(20),dp(18));card.setBackground(shape(CARD,22));add(card,text("Joriy balans",14,Color.WHITE,false),8);add(card,text(money(finance.optLong("balance")),32,Color.WHITE,true),8);JSONObject forecast=finance.optJSONObject("forecast");add(card,text(forecast==null?"Kunlik limit: reja kerak":"Kunlik limit: "+money(forecast.optLong("limit")),16,Color.WHITE,true),0);add(body,card,12);
    JSONObject profile=finance.optJSONObject("profile");LinearLayout metrics=new LinearLayout(this);metrics.setOrientation(LinearLayout.HORIZONTAL);
-   metric(metrics,"Zaxira",profile==null?"Reja kerak":money(profile.optLong("reserve")));metric(metrics,"Maoshgacha",forecast==null?"Reja kerak":forecast.optInt("days")+" kun");add(body,metrics,12);
-   add(body,text("Moliyaviy muhit: "+("FAMILY".equals(workspaceType)?"Oilaviy":"Shaxsiy"),13,MUTED,true),8);
-   routeGrid(new String[]{"budget","ledger","income","tools"});
+   metric(metrics,"Zaxira",profile==null?"Reja kerak":money(profile.optLong("reserve")));metric(metrics,isStudent()?"Daromadgacha":"Maoshgacha",forecast==null?"Reja kerak":forecast.optInt("days")+" kun");add(body,metrics,12);
+   add(body,text("Moliyaviy muhit: "+profileLabel(),13,MUTED,true),8);
+   if(isStudent()){section("Talabalik budjeti");routeGrid(new String[]{"income","goals","protection","education"});}else if("FAMILY".equals(workspaceType)){section("Oilaviy budjet");routeGrid(new String[]{"family","contribution","calendar","goals"});}routeGrid(new String[]{"budget","ledger","income","tools"});
    add(body,button("Serverdan yangilash",()->run(this::refresh,()->show("home")),false),0);
   }else if(target.equals("budget")){
-   JSONObject p=finance.optJSONObject("profile");int number=InputType.TYPE_CLASS_NUMBER;EditText opening=field("Boshlang‘ich balans",p==null?"0":p.optString("openingBalance"),number|InputType.TYPE_NUMBER_FLAG_SIGNED),reserve=field("Zaxira",p==null?"0":p.optString("reserve"),number),daily=field("Kunlik xarajat",p==null?"0":p.optString("dailySpend"),number),payday=field("Maosh sanasi (YYYY-MM-DD)",p==null?LocalDate.parse(finance.optString("today")).plusDays(12).toString():p.optString("payday"),InputType.TYPE_CLASS_TEXT);
+   JSONObject p=finance.optJSONObject("profile");if(!workspaceOwner()){add(body,text("Oilaviy rejani faqat muhit egasi o‘zgartira oladi.",15,MUTED,false),12);if(p!=null){add(body,text("Zaxira: "+money(p.optLong("reserve"))+"\nKunlik reja: "+money(p.optLong("dailySpend"))+"\nKeyingi daromad: "+p.optString("payday"),16,INK,false),12);}return;}int number=InputType.TYPE_CLASS_NUMBER;EditText opening=field("Boshlang‘ich balans",p==null?"0":p.optString("openingBalance"),number|InputType.TYPE_NUMBER_FLAG_SIGNED),reserve=field("Zaxira",p==null?"0":p.optString("reserve"),number),daily=field("Kunlik xarajat",p==null?"0":p.optString("dailySpend"),number),payday=field(isStudent()?"Stipendiya yoki daromad sanasi (YYYY-MM-DD)":"Maosh sanasi (YYYY-MM-DD)",p==null?LocalDate.parse(finance.optString("today")).plusDays(12).toString():p.optString("payday"),InputType.TYPE_CLASS_TEXT);
    add(body,button("Rejani saqlash",()->{try{long o=Long.parseLong(value(opening)),r=Long.parseLong(value(reserve)),d=Long.parseLong(value(daily));String day=LocalDate.parse(value(payday)).toString();run(()->{api.request("/api/finance",json("workspace",workspace,"action","profile","openingBalance",o,"reserve",r,"dailySpend",d,"payday",day));refresh();},()->{show("home");status.setText("Reja serverga saqlandi.");});}catch(Exception ex){status.setText("Qiymatlarni tekshiring.");}},true),0);
   }else if(target.equals("ledger")){
-   EditText name=field("Xarajat nomi","",InputType.TYPE_CLASS_TEXT),amount=field("Summa","",InputType.TYPE_CLASS_NUMBER);
-   add(body,button("Xarajatni saqlash",()->{try{String n=value(name);long a=Long.parseLong(value(amount));if(n.isEmpty()||a<1)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","entry","kind","EXPENSE","name",n,"category","Demo","amount",a,"date",finance.getString("today")));refresh();},()->{show("ledger");status.setText("Xarajat serverga saqlandi.");});}catch(Exception ex){status.setText("Qiymatlarni tekshiring.");}},true),12);
+   EditText name=field("Xarajat nomi","",InputType.TYPE_CLASS_TEXT),amount=field("Summa","",InputType.TYPE_CLASS_NUMBER),category=field("Kategoriya",isStudent()?"Transport":"Boshqa",InputType.TYPE_CLASS_TEXT);
+   add(body,button("Xarajatni saqlash",()->{try{String n=value(name),cat=value(category);long a=Long.parseLong(value(amount));if(n.isEmpty()||cat.isEmpty()||cat.length()>100||a<1)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","entry","kind","EXPENSE","name",n,"category",cat,"amount",a,"date",finance.getString("today")));refresh();},()->{show("ledger");status.setText("Xarajat serverga saqlandi.");});}catch(Exception ex){status.setText("Qiymatlarni tekshiring.");}},true),12);
    JSONArray rows=finance.optJSONArray("entries");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row!=null)add(body,text(row.optString("name")+" · "+money(row.optLong("amount")),16,INK,false),12);}
   }else if(target.equals("tools")){
    add(body,text("Har bir vosita alohida ochiladi. Ma’lumotlar test serveridan olinadi.",14,MUTED,false),12);
    section("Rejalashtirish");routeGrid(new String[]{"income","calendar","goals","simulator","debt"});section("Tahlil va prognoz");routeGrid(new String[]{"forecast","analytics","assistant"});section("Oila va himoya");routeGrid(new String[]{"family","contribution","protection","help","education"});
   }else if(target.equals("income")){
-   EditText name=field("Daromad nomi","",InputType.TYPE_CLASS_TEXT),amount=field("Daromad summasi","",InputType.TYPE_CLASS_NUMBER);
+   EditText name=field(isStudent()?"Stipendiya yoki daromad nomi":"Daromad nomi","",InputType.TYPE_CLASS_TEXT),amount=field("Daromad summasi","",InputType.TYPE_CLASS_NUMBER);
    add(body,button("Daromadni saqlash",()->{try{String n=value(name);long v=Long.parseLong(value(amount));if(n.isEmpty()||n.length()>100||v<1||v>1000000000L)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","entry","kind","INCOME","name",n,"category","Demo daromad","amount",v,"date",finance.getString("today")));refresh();},()->show("income"));}catch(Exception e){status.setText("Qiymatlarni tekshiring.");}},true),12);
    JSONArray rows=finance.optJSONArray("entries");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item!=null&&"INCOME".equals(item.optString("kind")))add(body,text(item.optString("name")+" · +"+money(item.optLong("amount")),16,INK,false),12);}
    toolsBack();
@@ -330,9 +337,11 @@ public final class MainActivity extends Activity {
    String[] names={"Budjet","Yetishmovchilik","Xarajatlar","Oila","Jamg‘arma"},topics={"budget","rescue","expenses","family","savings"};
    for(int i=0;i<topics.length;i++){String topic=topics[i];add(body,button(names[i],()->{final JSONObject[] result={null};run(()->{result[0]=api.request("/api/assistant",json("workspace",workspace,"topic",topic,"useGemini",false));},()->{if(locked||!foreground){show("assistant");return;}status.setText(result[0]!=null&&"rules".equals(result[0].optString("source"))?result[0].optString("text"):"Tavsiyani olish imkoni bo‘lmadi.");});},false),8);}toolsBack();
   }else if(target.equals("family")){
-   add(body,text("Shaxsiy va oilaviy budjetlar serverda alohida saqlanadi. Bu sinovda faqat o‘zingiz yaratgan oilaviy muhit.",14,MUTED,false),12);
+   add(body,text("Shaxsiy va oilaviy budjetlar serverda alohida saqlanadi. Faqat a’zo bo‘lgan muhitlar ochiladi.",14,MUTED,false),12);
    add(body,text("Faol muhit: "+("FAMILY".equals(workspaceType)?"Oilaviy":"Shaxsiy"),17,INK,true),12);
-   add(body,button("Shaxsiy budjetga o‘tish",()->switchWorkspace("PERSONAL"),false),8);
+   add(body,button("Muhitlar ro‘yxatini yangilash",()->run(this::readWorkspaces,()->show("family")),false),8);
+   for(int i=0;i<availableWorkspaces.length();i++){JSONObject item=availableWorkspaces.optJSONObject(i);if(item==null)continue;String wid=item.optString("id"),type=item.optString("type");if(wid.equals(workspace))continue;add(body,button(item.optString("name")+" · "+("OWNER".equals(item.optString("role"))?"Egasi":"A’zo"),()->run(()->openWorkspace(wid,type),()->show("home")),false),8);}
+   add(body,button("Shaxsiy budjet yaratish / ochish",()->switchWorkspace("PERSONAL"),false),8);
    add(body,button("Oilaviy budjet yaratish / ochish",()->switchWorkspace("FAMILY"),true),12);
    if("FAMILY".equals(workspaceType)){JSONArray rows=finance.optJSONArray("members");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject member=rows.optJSONObject(i);if(member!=null){JSONObject user=member.optJSONObject("user");add(body,text((user==null?"A’zo":user.optString("name"))+" · "+member.optString("role"),15,INK,false),8);}}}
    toolsBack();

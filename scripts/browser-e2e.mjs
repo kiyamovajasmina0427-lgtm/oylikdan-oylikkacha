@@ -72,7 +72,7 @@ try{
    await page.goto(base+'/website',{waitUntil:'networkidle'});
    await page.getByRole('heading',{name:'Pulingizni bugun emas, ertangi kunni ham o‘ylab boshqaring.'}).waitFor();
    assert.equal(await page.locator('[data-screen]').count(),0);
-   assert.equal(await page.locator('input').count(),0);
+   assert.equal(await page.locator('input').count(),0);assert.equal(await page.locator('#profiles .site-profile-grid article').count(),3);assert.equal(await page.locator('#profiles a').getAttribute('href'),'/#/overview');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'website overflow '+width);
    await capture(page,'website-'+width);await page.getByRole('link',{name:'Sinov maxfiyligi'}).click();await page.getByRole('heading',{name:'Sinov maxfiyligi',exact:true}).waitFor();
    await page.goBack();await page.getByRole('link',{name:'Interaktiv demo'}).click();await page.locator('[data-screen="overview"]').waitFor();

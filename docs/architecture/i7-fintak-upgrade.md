@@ -14,3 +14,8 @@ Base: I6 physical phone candidate 80715c80. User selected family-wallet logo con
 - Security: dependency/SAST review, session lifecycle, request bounds, origin checks, membership and consent, idempotency/ledger integrity, release signing and TLS. No real payment/identity provider claims.
 - CI: unit, Prisma validation, production build, integration, Android compile/security, browser evidence and physical rerun. No release approval without evidence.
 - Keep main, Render and Hetzner untouched. I6 runner intentionally rejects changed source; prepare a separately scoped I7 runner after Android/backend versions are matched. Never bypass I6 lineage check or modify a live test checkout.
+
+## Second slice: public website and connected profiles
+- Public /website explains Personal, Student and Family separately and distinguishes local test from live bank integrations. Public / remains synthetic, /account requires authenticated session and gated environment. Render is configured for main/demo only; no deployment performed.
+- Web account profile context derives from the server's synthetic student identity and workspace membership. Student dashboard and suggested categories use existing PERSONAL workspace; this is a dedicated UI, not a new schema or entitlement. Family owner/member context and leave action now exposed. Android lists only the signed-in user's memberships and opens pre-provisioned family workspaces rather than creating a separate family on every member login. Backend remains authoritative.
+- Added browser and authenticated membership listing checks. Selected raster logo, comprehensive UX, Android family invite/revoke, remaining owner-only control presentation, ledger migration and physical retest remain release gates.
