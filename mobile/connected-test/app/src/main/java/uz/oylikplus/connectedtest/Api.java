@@ -28,18 +28,19 @@ final class Api {
   try {
    c.setConnectTimeout(12000); c.setReadTimeout(12000); c.setInstanceFollowRedirects(false); c.setUseCaches(false);
    c.setRequestMethod(body == null ? "GET" : "POST");
-   c.setRequestProperty("Accept","application/json");
+   c.setRequestProperty("Accept","application/json");c.setRequestProperty("Cache-Control","no-store");
    c.setRequestProperty("Origin",ORIGIN);
    if(invite!=null)c.setRequestProperty("x-oylik-preview-invite",invite);
    for (Map.Entry<String,List<String>> h : cookies.get(uri, Collections.emptyMap()).entrySet())
     for(String v:h.getValue()) c.addRequestProperty(h.getKey(),v);
    if(body!=null) {
-    byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);
+    byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);if(bytes.length>16384)throw new IOException("Request limit");
     c.setDoOutput(true); c.setRequestProperty("Content-Type","application/json"); c.setFixedLengthStreamingMode(bytes.length);
     try(OutputStream out=c.getOutputStream()){out.write(bytes);}
    }
    int status=c.getResponseCode();
    if(status<200 || status>=300) throw new Failure(status);
+   String type=c.getContentType();if(type==null||!type.toLowerCase(Locale.ROOT).startsWith("application/json"))throw new IOException("Unexpected response type");
    cookies.put(uri,c.getHeaderFields());
    try(InputStream in=c.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()){
     byte[] buf=new byte[4096]; int n;

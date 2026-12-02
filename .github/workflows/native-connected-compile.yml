@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compile:
-    if: github.head_ref == 'feature/g2-hosted-device-test' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.head_ref == 'feature/h-security-hardening' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

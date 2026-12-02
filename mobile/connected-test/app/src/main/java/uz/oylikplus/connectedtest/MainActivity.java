@@ -28,8 +28,9 @@ public final class MainActivity extends Activity {
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
  private LinearLayout root,body,bar;
  private TextView status;
- private String workspace="",screen="login";
- private JSONObject finance;
+ private volatile String workspace="";
+ private String screen="login";
+ private volatile JSONObject finance;
  private String workspaceType="PERSONAL";
  private String accountName="",accountEmail="";
  private JSONObject policy;
@@ -39,11 +40,13 @@ public final class MainActivity extends Activity {
  private final SessionPin pin=new SessionPin();
  private boolean foreground=false,locked=true,biometricEnabled=false;
  private CancellationSignal biometricSignal;
+ private android.app.AlertDialog confirmation;
  private String resumeScreen="home";
  private boolean demoIdentityReviewed=false,demoPhoneReviewed=false;
  interface Work { void run() throws Exception; }
  @Override public void onCreate(Bundle state){super.onCreate(state);palette();getWindow().setDecorFitsSystemWindows(false);getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);updateBars();pin.clear();showWelcome();}
  @Override protected void onResume(){super.onResume();foreground=true;if(!workspace.isEmpty()&&finance!=null&&locked)showGate();}
+ @Override protected void onPause(){foreground=false;if(confirmation!=null){confirmation.dismiss();confirmation=null;}super.onPause();}
  @Override protected void onStop(){foreground=false;locked=true;cancelBiometric();if(!workspace.isEmpty()&&finance!=null){resumeScreen=screen.equals("lock")||screen.equals("pin-setup")?resumeScreen:screen;showGate();}super.onStop();}
  private void updateBars(){WindowInsetsController c=getWindow().getInsetsController();int flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;if(c!=null)c.setSystemBarsAppearance(dark?0:flags,flags);}
  private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -52,9 +55,9 @@ public final class MainActivity extends Activity {
  private android.graphics.drawable.Drawable ripple(int color,boolean primary){return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(dark?0x33ffffff:0x22112b29),primary?shape(color,14):outlined(color,14),null);}
  private TextView text(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
  private void add(LinearLayout parent,View v,int bottom){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(bottom);parent.addView(v,p);}
- private Button button(String label, Runnable action, boolean primary){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(14);b.setTypeface(null,Typeface.BOLD);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setTextColor(primary?Color.WHITE:INK);b.setBackground(ripple(primary?CARD:SURFACE,primary));b.setStateListAnimator(null);b.setOnClickListener(v->{if(!busy){hideKeyboard();action.run();}});return b;}
+ private Button button(String label, Runnable action, boolean primary){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(14);b.setTypeface(null,Typeface.BOLD);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setTextColor(primary?Color.WHITE:INK);b.setBackground(ripple(primary?CARD:SURFACE,primary));b.setStateListAnimator(null);b.setFilterTouchesWhenObscured(true);b.setOnClickListener(v->{if(!busy&&foreground){hideKeyboard();action.run();}});return b;}
  private void base(String title,boolean signedIn){
-  getWindow().setFlags(signedIn?0:WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE);updateBars();bar=null;
+  getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);if(android.os.Build.VERSION.SDK_INT>=31)getWindow().setHideOverlayWindows(true);updateBars();bar=null;
   root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(BG);root.setFocusableInTouchMode(true);
   root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets bars=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=i.getInsets(WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));if(bar!=null)bar.setVisibility(i.isVisible(WindowInsets.Type.ime())?View.GONE:View.VISIBLE);return WindowInsets.CONSUMED;});
   setContentView(root);root.requestApplyInsets();
@@ -66,7 +69,7 @@ public final class MainActivity extends Activity {
  root.requestFocus();root.requestApplyInsets();
  }
  private void nav(String label,String target,int icon){boolean active=NativeStyle.tab(screen).equals(target);Button b=button(label,()->show(target),false);b.setTextSize(11);b.setGravity(Gravity.CENTER);b.setTypeface(null,active?Typeface.BOLD:Typeface.NORMAL);b.setTextColor(active?ACCENT:MUTED);b.setBackground(active?shape(dark?0xff203a33:0xffe0f2ea,14):shape(SURFACE,14));android.graphics.drawable.Drawable d=getDrawable(icon).mutate();d.setTint(active?ACCENT:MUTED);d.setBounds(0,0,dp(22),dp(22));b.setCompoundDrawables(null,d,null,null);b.setCompoundDrawablePadding(dp(3));b.setPadding(dp(2),dp(6),dp(2),dp(6));b.setSelected(active);b.setContentDescription(label);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(2),0,dp(2),0);bar.addView(b,p);}
- private EditText field(String label,String value,int type){add(body,text(label,13,INK,true),3);EditText v=new EditText(this);v.setSingleLine(true);v.setTextSize(16);v.setTextColor(INK);v.setHintTextColor(MUTED);v.setBackground(outlined(SURFACE,12));v.setBackgroundTintList(null);v.setPadding(dp(14),dp(10),dp(14),dp(10));v.setMinHeight(dp(48));v.setInputType(type);v.setTextColor(INK);v.setHintTextColor(MUTED);v.setContentDescription(label);v.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);v.setSaveEnabled(false);v.setText(value);add(body,v,12);return v;}
+ private EditText field(String label,String value,int type){add(body,text(label,13,INK,true),3);EditText v=new EditText(this);v.setSingleLine(true);v.setTextSize(16);v.setTextColor(INK);v.setHintTextColor(MUTED);v.setBackground(outlined(SURFACE,12));v.setBackgroundTintList(null);v.setPadding(dp(14),dp(10),dp(14),dp(10));v.setMinHeight(dp(48));v.setInputType(type);v.setTextColor(INK);v.setHintTextColor(MUTED);v.setContentDescription(label);v.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);v.setFilterTouchesWhenObscured(true);v.setSaveEnabled(false);v.setText(value);add(body,v,12);return v;}
  private static String value(EditText v){return v.getText().toString().trim();}
  private static JSONObject json(Object... kv)throws JSONException{JSONObject j=new JSONObject();for(int i=0;i<kv.length;i+=2)j.put((String)kv[i],kv[i+1]);return j;}
  private void hideKeyboard(){View v=getCurrentFocus();if(v!=null){((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(),0);v.clearFocus();}}
@@ -194,7 +197,7 @@ public final class MainActivity extends Activity {
  }
  private void signOut(){
   if(busy)return;cancelBiometric();locked=true;pin.clear();biometricEnabled=false;workspace="";finance=null;
-  showAuth(false);run(()->{try{api.request("/api/auth/sign-out",json());}catch(Exception ignored){}finally{api.clear();}},()->{showAuth(false);status.setText("Lokal sessiya yopildi.");});
+  showAuth(false);final boolean[] revoked={false};run(()->{try{JSONObject result=api.request("/api/auth/sign-out",json());revoked[0]=result.optBoolean("success",false);}catch(Exception ignored){}finally{api.clear();}},()->{showAuth(false);status.setText(revoked[0]?"Sessiya serverda va qurilmada yopildi.":"Lokal sessiya yopildi. Server sessiyasi bekor qilingani tasdiqlanmadi.");});
  }
 
  private String screenTitle(String target){switch(target){case "home":return "Moliyaviy nazorat";case "budget":return "Budjet rejasi";case "ledger":return "Tranzaksiyalar";case "tools":return "Vositalar";case "income":return "Daromadlar";case "calendar":return "Moliyaviy kalendar";case "goals":return "Jamg‘arma maqsadlari";case "forecast":return "Maoshgacha prognoz";case "analytics":return "Moliyaviy statistika";case "simulator":return "Xarid simulyatori";case "assistant":return "Moliyaviy yordamchi";case "family":return "Oilaviy moliya";case "debt":return "Qarz nazorati";case "contribution":return "Oilaviy hissa";case "protection":return "Student Protect";case "help":return "Moliyaviy yordam";case "education":return "Moliyaviy savodxonlik";case "payments":return "To‘lovlar";case "cards":return "Bank kartalari";case "card-add":return "Demo karta qo‘shish";case "transfer":return "Smart Transfer";case "service-pay":return "Smart Pay";case "payment-history":return "To‘lovlar tarixi";case "identity-profile":return "Shaxsiy ma’lumotlar";case "security-center":return "Xavfsizlik markazi";case "pin-change":return "PIN kodni o‘zgartirish";case "support":return "Texnik yordam";case "settings":return "Sozlamalar";case "privacy":return "Sinov maxfiyligi";case "terms":return "Sinov shartlari";default:return "Profil";}}
@@ -210,7 +213,7 @@ public final class MainActivity extends Activity {
   for(int i=0;i<routes.length;i+=columns){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);for(int j=0;j<columns;j++){if(i+j>=routes.length){row.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));continue;}String route=routes[i+j];String title=route.equals("tools")?"Moliyaviy vositalar":route.equals("budget")?"Budjetni sozlash":screenTitle(route);Button b=button(title,()->show(route),false);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setMinHeight(dp(64));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(3),0,dp(3),0);row.addView(b,lp);}add(body,row,8);}
  }
  private void toolsBack(){add(body,button("Vositalarga qaytish",()->show("tools"),false),0);}
- private void confirmAction(String title,Runnable action){new android.app.AlertDialog.Builder(this).setMessage(title).setNegativeButton("Bekor qilish",null).setPositiveButton("Tasdiqlash",(d,w)->{if(!locked&&foreground&&!busy)action.run();}).show();}
+ private void confirmAction(String title,Runnable action){if(locked||!foreground||busy)return;if(confirmation!=null)confirmation.dismiss();confirmation=new android.app.AlertDialog.Builder(this).setMessage(title).setNegativeButton("Bekor qilish",null).setPositiveButton("Tasdiqlash",(d,w)->{if(!locked&&foreground&&!busy)action.run();}).create();confirmation.setOnDismissListener(d->confirmation=null);confirmation.show();confirmation.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);confirmation.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);}
  private void financeAction(String action,String id,String route){run(()->{api.request("/api/finance",json("workspace",workspace,"action",action,"id",id));refresh();},()->show(route));}
  private void switchWorkspace(String type){run(()->{String next=api.request("/api/workspaces",json("type",type)).getString("id");JSONObject nextFinance=api.request("/api/finance?workspace="+java.net.URLEncoder.encode(next,"UTF-8"),null);workspace=next;finance=nextFinance;workspaceType=type;},()->show("home"));}
  private void refresh()throws Exception{finance=api.request("/api/finance?workspace="+java.net.URLEncoder.encode(workspace,"UTF-8"),null);}
@@ -390,5 +393,5 @@ public final class MainActivity extends Activity {
   }
  }
  @Override public void onBackPressed(){if(busy)return;if(locked&&!workspace.isEmpty()){if(screen.equals("pin-setup")||screen.equals("lock"))signOut();return;}if(!workspace.isEmpty()&&java.util.Arrays.asList("income","calendar","goals","forecast","analytics","simulator","assistant","family","debt","contribution","protection","help","education").contains(screen))show("tools");else if(!workspace.isEmpty()&&java.util.Arrays.asList("cards","transfer","service-pay","payment-history").contains(screen))show("payments");else if(!workspace.isEmpty()&&screen.equals("card-add"))show("cards");else if(!workspace.isEmpty()&&java.util.Arrays.asList("identity-profile","security-center","pin-change","settings","support","privacy","terms").contains(screen))show("profile");else if(!workspace.isEmpty()&&!screen.equals("home"))show("home");else if(screen.equals("consent"))signOut();else if(screen.equals("register"))showPhone();else if(screen.equals("phone"))showPassport();else if(screen.equals("passport"))showIdentityOptions();else if(screen.equals("identity")||screen.equals("recovery"))showAuth(false);else if(screen.equals("login"))showWelcome();else super.onBackPressed();}
- @Override protected void onDestroy(){cancelBiometric();pin.clear();super.onDestroy();worker.shutdownNow();}
+ @Override protected void onDestroy(){cancelBiometric();if(confirmation!=null)confirmation.dismiss();pin.clear();super.onDestroy();worker.shutdownNow();}
 }
