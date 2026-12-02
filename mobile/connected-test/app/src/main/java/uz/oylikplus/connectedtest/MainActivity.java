@@ -1,0 +1,228 @@
+package uz.oylikplus.connectedtest;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.text.InputType;
+import android.view.*;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.*;
+import org.json.*;
+import java.time.LocalDate;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Native Views, not WebView. Only the disposable loopback backend is permitted. */
+public final class MainActivity extends Activity {
+ private static final int INK=Color.rgb(17,43,41), GREEN=Color.rgb(6,95,70), BG=Color.rgb(245,248,247), MUTED=Color.rgb(64,91,87);
+ private final Api api=new Api();
+ private final ExecutorService worker=Executors.newSingleThreadExecutor();
+ private LinearLayout root,body,bar;
+ private TextView status;
+ private String workspace="",screen="login";
+ private JSONObject finance;
+ private boolean busy=false;
+ private final SessionPin pin=new SessionPin();
+ private boolean foreground=false,locked=true,biometricEnabled=false;
+ private CancellationSignal biometricSignal;
+ private String resumeScreen="home";
+ private boolean demoIdentityReviewed=false,demoPhoneReviewed=false;
+ interface Work { void run() throws Exception; }
+ @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().setDecorFitsSystemWindows(false);getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);getWindow().getInsetsController().setSystemBarsAppearance(WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);pin.clear();showAuth(false);}
+ @Override protected void onResume(){super.onResume();foreground=true;if(!workspace.isEmpty()&&finance!=null&&locked)showGate();}
+ @Override protected void onStop(){foreground=false;locked=true;cancelBiometric();if(!workspace.isEmpty()&&finance!=null){resumeScreen=screen.equals("lock")||screen.equals("pin-setup")?resumeScreen:screen;showGate();}super.onStop();}
+ private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
+ private GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
+ private TextView text(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
+ private void add(LinearLayout parent,View v,int bottom){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(bottom);parent.addView(v,p);}
+ private Button button(String label, Runnable action, boolean primary){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(48));b.setTextColor(primary?Color.WHITE:GREEN);b.setBackground(shape(primary?GREEN:Color.WHITE,12));b.setOnClickListener(v->{if(!busy)action.run();});return b;}
+ private void base(String title,boolean signedIn){
+  getWindow().setFlags(signedIn?0:WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE);
+  root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(BG);
+  root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets bars=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=i.getInsets(WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));return WindowInsets.CONSUMED;});
+  setContentView(root);root.requestApplyInsets();
+  LinearLayout header=new LinearLayout(this);header.setOrientation(LinearLayout.VERTICAL);header.setPadding(dp(20),dp(12),dp(20),dp(10));
+  add(header,text("OYLIK+  /  CONNECTED TEST",11,GREEN,true),6);add(header,text(title,26,INK,true),0);root.addView(header);
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(20),dp(4),dp(20),dp(20));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  status=text("",14,MUTED,false);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(body,status,8);
+  if(signedIn){bar=new LinearLayout(this);bar.setPadding(dp(8),dp(6),dp(8),dp(6));bar.setBackgroundColor(Color.WHITE);root.addView(bar);nav("Asosiy","home");nav("Budjet","budget");nav("Tranzaksiyalar","ledger");nav("Profil","profile");}
+ }
+ private void nav(String label,String target){Button b=button(label,()->show(target),screen.equals(target));b.setTextSize(11);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1);p.setMargins(dp(2),0,dp(2),0);bar.addView(b,p);}
+ private EditText field(String label,String value,int type){add(body,text(label,13,INK,true),3);EditText v=new EditText(this);v.setSingleLine(true);v.setTextSize(16);v.setTextColor(INK);v.setHintTextColor(MUTED);v.setBackground(shape(Color.WHITE,12));v.setPadding(dp(14),dp(10),dp(14),dp(10));v.setMinHeight(dp(48));v.setInputType(type);v.setContentDescription(label);v.setSaveEnabled(false);v.setText(value);add(body,v,12);return v;}
+ private static String value(EditText v){return v.getText().toString().trim();}
+ private static JSONObject json(Object... kv)throws JSONException{JSONObject j=new JSONObject();for(int i=0;i<kv.length;i+=2)j.put((String)kv[i],kv[i+1]);return j;}
+ private void hideKeyboard(){View v=getCurrentFocus();if(v!=null){((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(),0);v.clearFocus();}}
+ private void run(Work task,Runnable success){if(busy)return;busy=true;hideKeyboard();status.setText("Server bilan bog‘lanmoqda…");worker.execute(()->{try{task.run();runOnUiThread(()->{busy=false;if(!isFinishing()&&!isDestroyed())success.run();});}catch(Exception e){int code=e instanceof Api.Failure?((Api.Failure)e).status:0;runOnUiThread(()->{busy=false;if(isFinishing()||isDestroyed())return;if(code==401&&!workspace.isEmpty()){api.clear();workspace="";finance=null;showAuth(false);status.setText("Sessiya tugadi. Qayta kiring.");}else {if(locked&&!workspace.isEmpty()&&finance!=null)showGate();status.setText(code==429?"Juda ko‘p urinish. Keyinroq urinib ko‘ring.":code==0?"Serverga ulanib bo‘lmadi yoki javob yaroqsiz.":"So‘rov rad etildi. Ma’lumotlarni tekshiring.");}});}});}
+ private void showIdentityOptions(){
+  demoIdentityReviewed=false;demoPhoneReviewed=false;screen="identity";base("Shaxsni tasdiqlash",false);
+  add(body,text("1 / 4  ·  Shaxsni aniqlash",14,GREEN,true),12);
+  add(body,text("OneID va MyID hozir ulanmagan. Haqiqiy identifikatsiya amalga oshirilmaydi.",14,MUTED,false),16);
+  add(body,button("OneID orqali tasdiqlash",()->status.setText("OneID hali ulanmagan. Faqat demo ma’lumotlardan foydalaning."),true),10);
+  add(body,button("MyID orqali tasdiqlash",()->status.setText("MyID hali ulanmagan. Kamera yoki biometrik ma’lumot olinmaydi."),false),10);
+  add(body,button("Demo ma’lumotlar bilan davom etish",()->showPassport(),false),10);
+  add(body,button("Kirish sahifasi",()->showAuth(false),false),0);
+ }
+ private void showPassport(){
+  demoIdentityReviewed=false;demoPhoneReviewed=false;screen="passport";base("Pasport va shaxsiy ma’lumotlar",false);
+  add(body,text("2 / 4  ·  Faqat sun’iy ma’lumotlar. Haqiqiy pasport yoki JSHSHIR kiritmang. Maydonlar serverga yuborilmaydi.",14,MUTED,false),12);
+  EditText first=field("Ism","Demo",InputType.TYPE_CLASS_TEXT),last=field("Familiya","Sinov",InputType.TYPE_CLASS_TEXT),middle=field("Otasining ismi","Demo",InputType.TYPE_CLASS_TEXT);
+  EditText passport=field("Pasport / ID karta seriya va raqami","DEMO00001",InputType.TYPE_CLASS_TEXT),pinfl=field("JSHSHIR (PINFL)","00000000000000",InputType.TYPE_CLASS_NUMBER),birth=field("Tug‘ilgan sana (YYYY-MM-DD)","2000-01-01",InputType.TYPE_CLASS_TEXT);
+  add(body,button("Demo ma’lumotlarni davom ettirish",()->{
+   if(!"Demo".equals(value(first))||!"Sinov".equals(value(last))||!"Demo".equals(value(middle))||!"DEMO00001".equals(value(passport))||!"00000000000000".equals(value(pinfl))||!"2000-01-01".equals(value(birth))){status.setText("Sinovda faqat ko‘rsatilgan sun’iy qiymatlarga ruxsat beriladi.");return;}
+   demoIdentityReviewed=true;showPhone();
+  },true),10);
+  add(body,button("Ortga",()->showIdentityOptions(),false),0);
+ }
+ private void showPhone(){
+  if(!demoIdentityReviewed){showIdentityOptions();return;}
+  demoPhoneReviewed=false;screen="phone";base("Telefon va SMS kodi",false);
+  add(body,text("3 / 4  ·  SMS xizmati ulanmagan. Faqat demo raqam va 000000 kodidan foydalaning.",14,MUTED,false),12);
+  EditText phone=field("Telefon raqami","+998 00 000 00 00",InputType.TYPE_CLASS_PHONE),code=field("SMS tasdiqlash kodi","000000",InputType.TYPE_CLASS_NUMBER);
+  add(body,button("SMS kod yuborish",()->status.setText("SMS provayder ulanmagan. Hech qanday SMS yuborilmadi."),false),10);
+  add(body,button("Demo kodni tasdiqlash",()->{if(!"+998 00 000 00 00".equals(value(phone))||!"000000".equals(value(code))){status.setText("Faqat sun’iy demo raqam va kod ishlatiladi.");return;}demoPhoneReviewed=true;showAuth(true);},true),10);
+  add(body,button("Ortga",()->showPassport(),false),0);
+ }
+ private void showAuth(boolean register){
+  if(register&&(!demoIdentityReviewed||!demoPhoneReviewed)){showIdentityOptions();return;}
+  if(!register){demoIdentityReviewed=false;demoPhoneReviewed=false;pin.clear();locked=true;biometricEnabled=false;cancelBiometric();}screen=register?"register":"login";base(register?"Ro‘yxatdan o‘tish":"Tizimga kirish",false);
+  add(body,text("Sinov serveri • faqat @example.test akkauntlari. Haqiqiy shaxsiy ma’lumot kiritmang.",14,MUTED,false),16);
+  if(register)add(body,text("4 / 4  ·  Test akkaunti. Shaxs va telefon haqiqiy tasdiqlanmagan.",14,GREEN,true),12);
+  EditText name=register?field("Ism","Demo Sinov",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_WORDS):null;
+  EditText email=field("Test email","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+  EditText pass=field("Parol","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+  EditText again=register?field("Parolni takrorlang","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD):null;
+  add(body,button(register?"Akkaunt yaratish":"Kirish",()->{
+   String mail=value(email).toLowerCase(Locale.ROOT),pw=pass.getText().toString(),nm=name==null?"":value(name);
+   if(!mail.matches("^[a-z0-9][a-z0-9._+-]{0,63}@example\\.test$")||pw.length()<15||pw.length()>64||(register&&(!nm.equals("Demo Sinov")||!pw.equals(again.getText().toString())))){status.setText("Test email va 15–64 belgili mos parol kiriting.");return;}
+   pass.setText("");if(again!=null)again.setText("");
+   run(()->{api.clear();try{JSONObject r=api.request(register?"/api/auth/sign-up/email":"/api/auth/sign-in/email",register?json("name",nm,"email",mail,"password",pw):json("email",mail,"password",pw));if(r.optBoolean("twoFactorRedirect"))throw new Api.Failure(403);JSONObject session=api.request("/api/auth/get-session",null);if(!mail.equalsIgnoreCase(session.getJSONObject("user").getString("email")))throw new Api.Failure(401);workspace=api.request("/api/workspaces",json("type","PERSONAL")).getString("id");refresh();}catch(Exception e){workspace="";finance=null;api.clear();throw e;}},()->{demoIdentityReviewed=false;demoPhoneReviewed=false;locked=true;resumeScreen="home";showGate();});
+  },true),10);
+  add(body,button(register?"Kirish sahifasi":"Ro‘yxatdan o‘tish",()->{if(register)showAuth(false);else showIdentityOptions();},false),0);
+ }
+
+ private void cancelBiometric(){if(biometricSignal!=null){CancellationSignal old=biometricSignal;biometricSignal=null;old.cancel();}}
+ private boolean strongBiometrics(){BiometricManager manager=getSystemService(BiometricManager.class);return manager!=null&&manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)==BiometricManager.BIOMETRIC_SUCCESS;}
+ private void showGate(){
+  if(workspace.isEmpty()||finance==null){showAuth(false);return;}
+  locked=true;
+  if(!pin.ready()){
+   screen="pin-setup";base("PIN kod o‘rnatish",false);
+   add(body,text("6 xonali ilova kodi. Sinov sessiyasi uchun; ilova jarayoni tugasa qayta login talab qilinadi.",14,MUTED,false),12);
+   EditText first=pinField("Yangi PIN"),again=pinField("PIN kodni takrorlang");
+   add(body,button("PIN kodni saqlash",()->{
+    String v=value(first),confirm=value(again);first.setText("");again.setText("");
+    if(!v.matches("[0-9]{6}")||!v.equals(confirm)||v.matches("(.)\\1{5}")||v.equals("123456")||v.equals("654321")){status.setText("Mos keladigan, taxmin qilish qiyin 6 xonali PIN kiriting.");return;}
+    try{pin.enroll(v);if(foreground){locked=false;show(resumeScreen);}else showGate();}catch(Exception e){pin.clear();status.setText("Qurilma xavfsizlik kaliti yaratilmadi.");}
+   },true),10);
+  }else{
+   screen="lock";base("Ilova qulflangan",false);
+   add(body,text("Davom etish uchun PIN yoki yoqilgan tizim biometrikasidan foydalaning.",14,MUTED,false),12);
+   EditText code=pinField("PIN kod");
+   add(body,button("Qulfni ochish",()->{String v=value(code);code.setText("");try{if(pin.verify(v)){if(foreground){locked=false;show(resumeScreen);}return;}if(pin.exhausted()){signOut();return;}status.setText("PIN noto‘g‘ri. Qolgan urinishlar: "+pin.remaining());}catch(Exception e){signOut();}},true),10);
+   add(body,button("Barmoq izi / yuz orqali kirish",()->{if(biometricEnabled&&strongBiometrics())promptBiometric(false);else status.setText("Biometrik kirish yoqilmagan yoki qurilmada mavjud emas. PIN kiriting.");},false),10);
+  }
+  add(body,button("Akkauntdan chiqish",this::signOut,false),0);
+ }
+ private EditText pinField(String label){EditText v=field(label,"",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);v.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(6)});v.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);return v;}
+ private void promptBiometric(boolean enroll){
+  if(!foreground||!pin.ready()||!strongBiometrics()||(!enroll&&!locked)||(enroll&&locked))return;
+  cancelBiometric();
+  CancellationSignal signal=new CancellationSignal();biometricSignal=signal;
+  BiometricPrompt prompt=new BiometricPrompt.Builder(this)
+   .setTitle(enroll?"Biometrik kirishni yoqish":"Ilovani ochish")
+   .setSubtitle("Qurilmangizdagi kuchli biometrika")
+   .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+   .setNegativeButton("PIN kod",getMainExecutor(),(dialog,which)->{if(biometricSignal==signal)biometricSignal=null;})
+   .build();
+  prompt.authenticate(signal,getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
+   @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result){
+    if(biometricSignal!=signal||!foreground||workspace.isEmpty()||!pin.ready())return;
+    biometricSignal=null;if(enroll&&!locked){biometricEnabled=true;status.setText("Biometrik kirish yoqildi.");}else if(!enroll&&locked&&biometricEnabled){pin.resetFailures();locked=false;show(resumeScreen);}
+   }
+   @Override public void onAuthenticationError(int error,CharSequence message){if(biometricSignal==signal){biometricSignal=null;status.setText("Biometrik tasdiqlash bajarilmadi. PIN mavjud.");}}
+  });
+ }
+ private void signOut(){
+  if(busy)return;cancelBiometric();locked=true;pin.clear();biometricEnabled=false;workspace="";finance=null;
+  showAuth(false);run(()->{try{api.request("/api/auth/sign-out",json());}catch(Exception ignored){}finally{api.clear();}},()->{showAuth(false);status.setText("Lokal sessiya yopildi.");});
+ }
+
+ private String screenTitle(String target){switch(target){case "home":return "Moliyaviy nazorat";case "budget":return "Budjet rejasi";case "ledger":return "Tranzaksiyalar";case "tools":return "Vositalar";case "income":return "Daromadlar";case "calendar":return "Moliyaviy kalendar";case "goals":return "Jamg‘arma maqsadlari";case "forecast":return "Maoshgacha prognoz";case "analytics":return "Moliyaviy statistika";default:return "Profil";}}
+ private void toolsBack(){add(body,button("Vositalarga qaytish",()->show("tools"),false),0);}
+ private void confirmAction(String title,Runnable action){new android.app.AlertDialog.Builder(this).setMessage(title).setNegativeButton("Bekor qilish",null).setPositiveButton("Tasdiqlash",(d,w)->{if(!locked&&foreground&&!busy)action.run();}).show();}
+ private void financeAction(String action,String id,String route){run(()->{api.request("/api/finance",json("workspace",workspace,"action",action,"id",id));refresh();},()->show(route));}
+ private void refresh()throws Exception{finance=api.request("/api/finance?workspace="+java.net.URLEncoder.encode(workspace,"UTF-8"),null);}
+ private String money(long n){return String.format(Locale.US,"%,d",n).replace(',',' ')+" so‘m";}
+ private void show(String target){if(workspace.isEmpty()||finance==null){showAuth(false);return;}if(locked||!foreground){resumeScreen=target;showGate();return;}screen=target;base(screenTitle(target),true);
+  if(target.equals("home")){
+   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(20),dp(18),dp(20),dp(18));card.setBackground(shape(GREEN,22));add(card,text("Joriy balans",14,Color.WHITE,false),8);add(card,text(money(finance.optLong("balance")),32,Color.WHITE,true),8);JSONObject forecast=finance.optJSONObject("forecast");add(card,text(forecast==null?"Kunlik limit: reja kerak":"Kunlik limit: "+money(forecast.optLong("limit")),16,Color.WHITE,true),0);add(body,card,14);add(body,button("Serverdan yangilash",()->run(this::refresh,()->show("home")),false),8);add(body,button("Budjetni sozlash",()->show("budget"),true),8);add(body,button("Xarajat kiritish",()->show("ledger"),false),8);add(body,button("Moliyaviy vositalar",()->show("tools"),false),0);
+  }else if(target.equals("budget")){
+   JSONObject p=finance.optJSONObject("profile");int number=InputType.TYPE_CLASS_NUMBER;EditText opening=field("Boshlang‘ich balans",p==null?"0":p.optString("openingBalance"),number|InputType.TYPE_NUMBER_FLAG_SIGNED),reserve=field("Zaxira",p==null?"0":p.optString("reserve"),number),daily=field("Kunlik xarajat",p==null?"0":p.optString("dailySpend"),number),payday=field("Maosh sanasi (YYYY-MM-DD)",p==null?LocalDate.parse(finance.optString("today")).plusDays(12).toString():p.optString("payday"),InputType.TYPE_CLASS_TEXT);
+   add(body,button("Rejani saqlash",()->{try{long o=Long.parseLong(value(opening)),r=Long.parseLong(value(reserve)),d=Long.parseLong(value(daily));String day=LocalDate.parse(value(payday)).toString();run(()->{api.request("/api/finance",json("workspace",workspace,"action","profile","openingBalance",o,"reserve",r,"dailySpend",d,"payday",day));refresh();},()->{show("home");status.setText("Reja serverga saqlandi.");});}catch(Exception ex){status.setText("Qiymatlarni tekshiring.");}},true),0);
+  }else if(target.equals("ledger")){
+   EditText name=field("Xarajat nomi","",InputType.TYPE_CLASS_TEXT),amount=field("Summa","",InputType.TYPE_CLASS_NUMBER);
+   add(body,button("Xarajatni saqlash",()->{try{String n=value(name);long a=Long.parseLong(value(amount));if(n.isEmpty()||a<1)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","entry","kind","EXPENSE","name",n,"category","Demo","amount",a,"date",finance.getString("today")));refresh();},()->{show("ledger");status.setText("Xarajat serverga saqlandi.");});}catch(Exception ex){status.setText("Qiymatlarni tekshiring.");}},true),12);
+   JSONArray rows=finance.optJSONArray("entries");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row!=null)add(body,text(row.optString("name")+" · "+money(row.optLong("amount")),16,INK,false),12);}
+  }else if(target.equals("tools")){
+   add(body,text("Har bir vosita alohida ochiladi. Ma’lumotlar test serveridan olinadi.",14,MUTED,false),12);
+   for(String route:new String[]{"income","calendar","goals","forecast","analytics"})add(body,button(screenTitle(route),()->show(route),false),10);
+  }else if(target.equals("income")){
+   EditText name=field("Daromad nomi","",InputType.TYPE_CLASS_TEXT),amount=field("Daromad summasi","",InputType.TYPE_CLASS_NUMBER);
+   add(body,button("Daromadni saqlash",()->{try{String n=value(name);long v=Long.parseLong(value(amount));if(n.isEmpty()||n.length()>100||v<1||v>1000000000L)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","entry","kind","INCOME","name",n,"category","Demo daromad","amount",v,"date",finance.getString("today")));refresh();},()->show("income"));}catch(Exception e){status.setText("Qiymatlarni tekshiring.");}},true),12);
+   JSONArray rows=finance.optJSONArray("entries");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item!=null&&"INCOME".equals(item.optString("kind")))add(body,text(item.optString("name")+" · +"+money(item.optLong("amount")),16,INK,false),12);}
+   toolsBack();
+  }else if(target.equals("calendar")){
+   EditText name=field("Reja nomi","",InputType.TYPE_CLASS_TEXT),amount=field("Reja summasi","",InputType.TYPE_CLASS_NUMBER),date=field("Sana (YYYY-MM-DD)",finance.optString("today"),InputType.TYPE_CLASS_TEXT);
+   Spinner kind=new Spinner(this);kind.setContentDescription("Reja turi");kind.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Xarajat","Daromad"}));add(body,kind,10);
+   add(body,button("Rejani qo‘shish",()->{try{String n=value(name),day=LocalDate.parse(value(date)).toString(),k=kind.getSelectedItemPosition()==0?"EXPENSE":"INCOME";long v=Long.parseLong(value(amount));if(n.isEmpty()||n.length()>100||v<1||v>1000000000L)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","plan","kind",k,"name",n,"amount",v,"date",day));refresh();},()->show("calendar"));}catch(Exception e){status.setText("Qiymatlarni tekshiring.");}},true),12);
+   JSONArray rows=finance.optJSONArray("planned");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item==null)continue;String id=item.optString("id");add(body,text(item.optString("name")+" · "+item.optString("date")+" · "+money(item.optLong("amount")),15,INK,false),6);if(!id.isEmpty()){add(body,button("Bekor qilish",()->confirmAction("Rejani bekor qilasizmi?",()->financeAction("deletePlan",id,"calendar")),false),8);}}
+   toolsBack();
+  }else if(target.equals("goals")){
+   add(body,text("Jamg‘arma maqsadi — reja qaydi. Pul avtomatik ajratilmaydi yoki ko‘chirilmaydi.",14,MUTED,false),12);
+   EditText name=field("Maqsad nomi","",InputType.TYPE_CLASS_TEXT),amount=field("Maqsad summasi","",InputType.TYPE_CLASS_NUMBER);
+   add(body,button("Maqsad yaratish",()->{try{String n=value(name);long v=Long.parseLong(value(amount));if(n.isEmpty()||n.length()>100||v<1||v>1000000000L)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","goal","name",n,"target",v,"saved",0));refresh();},()->show("goals"));}catch(Exception e){status.setText("Qiymatlarni tekshiring.");}},true),12);
+   JSONArray rows=finance.optJSONArray("goals");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item==null)continue;String id=item.optString("id");long targetAmount=item.optLong("target"),saved=item.optLong("saved");add(body,text(item.optString("name")+" · "+money(saved)+" / "+money(targetAmount),16,INK,true),8);
+    ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgress(targetAmount>0?(int)Math.min(100,100*saved/targetAmount):0);add(body,progress,8);
+    EditText recorded=field("Jamg‘arilgan summa",String.valueOf(saved),InputType.TYPE_CLASS_NUMBER);
+    add(body,button("Qaydni yangilash",()->{try{long v=Long.parseLong(value(recorded));if(v<0||v>targetAmount)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","updateGoal","id",id,"saved",v));refresh();},()->show("goals"));}catch(Exception e){status.setText("Maqsad summasidan oshmasligi kerak.");}},false),8);
+    add(body,button("Maqsadni o‘chirish",()->confirmAction("Maqsadni o‘chirasizmi?",()->financeAction("deleteGoal",id,"goals")),false),12);
+   }
+   toolsBack();
+  }else if(target.equals("forecast")){
+   JSONObject forecast=finance.optJSONObject("forecast");
+   if(forecast==null||forecast.optInt("days")<1)add(body,text("Prognoz uchun budjet va maosh sanasini sozlang.",16,MUTED,false),12);
+   else{
+    add(body,text("Maoshgacha "+forecast.optInt("days")+" kun",18,INK,true),8);
+    add(body,text("Kunlik xavfsiz limit: "+money(forecast.optLong("limit")),24,GREEN,true),12);
+    add(body,text("Kutilayotgan yakuniy balans: "+money(forecast.optLong("endBalance")),17,INK,true),10);
+    String risk=forecast.optString("risk");String label="SHORTFALL".equals(risk)?"Yetishmovchilik xavfi":"RESERVE".equals(risk)?"Zaxiraga tegish xavfi":"UNFUNDED".equals(risk)?"Reja to‘liq qoplanmagan":"OK".equals(risk)?"Reja bo‘yicha xavf aniqlanmadi":"Prognozni tekshiring";
+    add(body,text("Risk Radar: "+label,15,MUTED,false),12);
+    JSONArray rows=forecast.optJSONArray("rows");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item!=null)add(body,text(item.optString("date")+" · "+money(item.optLong("balance")),14,INK,false),7);}
+    add(body,text("Server hisob-kitobi. Prognoz kafolat emas.",13,MUTED,false),12);
+   }
+   toolsBack();
+  }else if(target.equals("analytics")){
+   long income=0,expense=0;JSONArray rows=finance.optJSONArray("entries");int count=rows==null?0:rows.length();
+   if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item!=null){if("INCOME".equals(item.optString("kind")))income+=item.optLong("amount");else if("EXPENSE".equals(item.optString("kind")))expense+=item.optLong("amount");}}
+   add(body,text("Jami qayd etilgan daromad",14,MUTED,false),6);add(body,text(money(income),27,GREEN,true),12);
+   add(body,text("Jami qayd etilgan xarajat",14,MUTED,false),6);add(body,text(money(expense),27,INK,true),12);
+   add(body,text("Tranzaksiyalar soni: "+count,15,INK,false),12);
+   add(body,text("Joriy moliyaviy muhitdagi barcha qaydlar. Boshlang‘ich balans daromad hisoblanmaydi.",14,MUTED,false),12);
+   toolsBack();
+  }else{
+   add(body,text("Serverdagi test sessiyasi. Parol va sessiya diskda saqlanmaydi.",14,MUTED,false),16);
+   add(body,button("Biometrik kirishni sozlash",()->{if(strongBiometrics()){promptBiometric(true);}else status.setText("Qurilmada kuchli biometrika mavjud emas yoki sozlanmagan.");},false),10);
+   add(body,button("Biometrik kirishni o‘chirish",()->{biometricEnabled=false;status.setText("Biometrik kirish o‘chirildi.");},false),10);
+   add(body,button("Chiqish",this::signOut,true),0);
+  }
+ }
+ @Override public void onBackPressed(){if(busy)return;if(locked&&!workspace.isEmpty()){if(screen.equals("pin-setup")||screen.equals("lock"))signOut();return;}if(!workspace.isEmpty()&&java.util.Arrays.asList("income","calendar","goals","forecast","analytics").contains(screen))show("tools");else if(!workspace.isEmpty()&&!screen.equals("home"))show("home");else if(screen.equals("register"))showPhone();else if(screen.equals("phone"))showPassport();else if(screen.equals("passport"))showIdentityOptions();else if(screen.equals("identity"))showAuth(false);else super.onBackPressed();}
+ @Override protected void onDestroy(){cancelBiometric();pin.clear();super.onDestroy();worker.shutdownNow();}
+}
