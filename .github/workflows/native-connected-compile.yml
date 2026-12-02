@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compile:
-    if: github.head_ref == 'feature/g2-hetzner-preview-preparation' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.head_ref == 'feature/g2-hosted-device-test' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -44,6 +44,15 @@ jobs:
           grep -Fq "name='uz.oylikplus.connectedtest'" connected-artifact/APK-badging.txt
           git rev-parse HEAD > connected-artifact/SOURCE-COMMIT.txt
           (cd connected-artifact && sha256sum *.apk > SHA256SUMS.txt)
+      - name: Compile HTTPS-only configuration candidate
+        run: |
+          gradle --no-daemon -p mobile/connected-test -PdeviceTestOrigin=https://device-test.example.org assembleDebug
+          mkdir -p connected-artifact/https-template
+          cp mobile/connected-test/app/build/outputs/apk/debug/app-debug.apk connected-artifact/https-template/OYLIK-https-template.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose connected-artifact/https-template/OYLIK-https-template.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging connected-artifact/https-template/OYLIK-https-template.apk | grep -F "name='uz.oylikplus.connectedtest.hosted'"
+          (cd connected-artifact/https-template && sha256sum *.apk > SHA256SUMS.txt)
+          echo 'Example.org host, rebuild with approved actual origin. No invite or secret embedded.' > connected-artifact/https-template/README.txt
       - name: Document compile-only scope
         run: |
           printf '%s\n' 'DEBUG LOCAL TEST ONLY; native runtime, physical device, HTTPS and biometrics NOT validated.' > connected-artifact/README.txt

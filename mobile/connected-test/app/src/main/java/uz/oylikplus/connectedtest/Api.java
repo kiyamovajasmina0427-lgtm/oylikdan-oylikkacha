@@ -8,23 +8,29 @@ import org.json.JSONObject;
 
 /** Isolated local CI transport only. No configurable host, credential persistence, redirect or remote origin. */
 final class Api {
- static final String ORIGIN = "http://127.0.0.1:3000";
+ static final String ORIGIN = BuildConfig.TEST_ORIGIN;
+ static final boolean HOSTED=BuildConfig.HOSTED_TEST;
  private final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER);
- private static final Set<String> PATHS = Set.of("/api/auth/sign-up/email", "/api/auth/sign-in/email", "/api/auth/sign-out", "/api/auth/get-session", "/api/workspaces", "/api/finance", "/api/assistant", "/api/native-test/simulate", "/api/native-test/contribution", "/api/smart-finance", "/api/protection");
+ private static final Set<String> PATHS = Set.of("/api/auth/sign-up/email", "/api/auth/sign-in/email", "/api/auth/sign-out", "/api/auth/get-session", "/api/workspaces", "/api/finance", "/api/assistant", "/api/native-test/simulate", "/api/native-test/contribution", "/api/smart-finance", "/api/protection", "/api/legal");
  static final class Failure extends Exception {
   final int status;
   Failure(int status) { super("Request failed"); this.status = status; }
  }
  synchronized void clear() { cookies.getCookieStore().removeAll(); }
- synchronized JSONObject request(String path, JSONObject body) throws Exception {
+ synchronized JSONObject request(String path, JSONObject body) throws Exception {return request(path,body,null);}
+ synchronized JSONObject request(String path, JSONObject body,String invite) throws Exception {
   URI uri = URI.create(ORIGIN + path);
   if (!ORIGIN.equals(uri.getScheme()+"://"+uri.getRawAuthority()) || !PATHS.contains(uri.getPath()) || uri.getFragment()!=null) throw new SecurityException("Local test origin only");
+  if(HOSTED&&(!"https".equals(uri.getScheme())||uri.getUserInfo()!=null))throw new SecurityException("HTTPS required");
+  if(HOSTED&&("/api/smart-finance".equals(uri.getPath())||"/api/protection".equals(uri.getPath())))throw new Failure(403);
+  if(invite!=null&&(!HOSTED||!"/api/auth/sign-up/email".equals(path)||!invite.matches("[a-f0-9]{64}")))throw new SecurityException("Invalid invite usage");
   HttpURLConnection c = (HttpURLConnection) uri.toURL().openConnection();
   try {
    c.setConnectTimeout(12000); c.setReadTimeout(12000); c.setInstanceFollowRedirects(false); c.setUseCaches(false);
    c.setRequestMethod(body == null ? "GET" : "POST");
    c.setRequestProperty("Accept","application/json");
    c.setRequestProperty("Origin",ORIGIN);
+   if(invite!=null)c.setRequestProperty("x-oylik-preview-invite",invite);
    for (Map.Entry<String,List<String>> h : cookies.get(uri, Collections.emptyMap()).entrySet())
     for(String v:h.getValue()) c.addRequestProperty(h.getKey(),v);
    if(body!=null) {
