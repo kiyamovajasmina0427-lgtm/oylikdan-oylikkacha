@@ -3,3 +3,5 @@
 .auth{background:#fff;border:1px solid #cbdad5;border-radius:20px;box-shadow:0 8px 28px #0f172a0d;max-width:min(760px,calc(100% - 24px));overflow-wrap:anywhere}.auth h1{color:#064e3b;letter-spacing:-.03em}.auth section{border:1px solid #cbdad5;border-radius:16px;padding:16px;margin:12px 0}.auth button,.auth input,.auth select{min-height:44px;max-width:100%;border-radius:10px}.auth .primary{background:#065f46;color:#fff}.auth :focus-visible,.account :focus-visible{outline:3px solid #047857;outline-offset:3px}.auth pre{white-space:pre-wrap;overflow-wrap:anywhere}.auth a{color:#065f46;text-decoration:underline}.auth p[role=alert]{color:#991b1b}@media(max-width:480px){.auth{padding:18px;margin:12px auto}.auth h1{font-size:25px}.auth section{padding:12px}}
 
 .public-site-link{padding:6px 16px;text-align:right;background:#e4f1ea;color:#075d49;font-size:13px}.public-site-link a{display:inline-flex;align-items:center;min-height:32px;text-decoration:underline}
+
+.auth h1,.auth a{color:#17449a}.auth .primary{background:#17449a;color:white}.auth :focus-visible{outline-color:#17449a}.public-site-link{background:#e9f1ff;color:#17449a}

@@ -32,3 +32,6 @@
 
 /* I7: distinct profile context without changing server authorization. */
 .account .fintak-profile-label{display:inline-block;padding:7px 11px;border-radius:8px;background:#eaf0ff;color:#173c84;font-size:13px;font-weight:700}.account .fintak-profile-card{margin:16px 0;border-color:#d9e4fa}.account .fintak-profile-card h3{margin:10px 0}.account .fintak-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-top:14px}.account .fintak-shortcuts a{display:flex;align-items:center;min-height:44px;border:1px solid #d9e4fa;border-radius:10px;padding:10px 12px;color:#17449a;font-weight:600;background:#f5f8ff}.account .fintak-shortcuts a:hover{text-decoration:underline}
+
+/* Fintak palette; functional colours remain semantic. */
+.account aside{background:#08234d}.account aside nav a[aria-current=page]{background:#17449a;box-shadow:inset 3px 0 #00c875}.account aside nav a:hover,.account .sidebottom button:hover{background:#173b73}.account .account-nav-icon{background:#ffffff15;color:#c6ddff}.account nav a[aria-current=page] .account-nav-icon{background:#dceaff;color:#17449a}.account .hero{background:linear-gradient(125deg,#08234d,#17449a)}.account .primary,.accountform .primary{background:#17449a}.account :focus-visible{outline-color:#17449a}

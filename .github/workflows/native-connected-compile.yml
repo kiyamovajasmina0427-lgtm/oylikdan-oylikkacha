@@ -35,6 +35,7 @@ jobs:
         run: |
           python3 scripts/device-test-manifest-check.py
           bash -n scripts/device-test-build.sh
+          bash -n scripts/i7-local-phone.sh
       - name: Native route and palette checks (no emulator)
         run: |
           mkdir -p /tmp/native-style-check

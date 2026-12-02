@@ -54,3 +54,6 @@
 .oy-app .oy-overview-actions a span{min-width:0}.oy-app .oy-overview-actions a:hover{border-color:var(--accent)}
 @media(max-width:480px){.oy-app .oy-header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.oy-app .oy-header h1{font-size:clamp(20px,5.6vw,24px);letter-spacing:-.035em}.oy-app .oy-controls{flex-wrap:nowrap;gap:4px}.oy-app .oy-controls button{width:44px;min-width:44px;padding:8px 4px}.oy-app .oy-theme-label{display:none}.oy-app .oy-overview-actions a{font-size:12px}}
 @media(max-width:340px){.oy-app .oy-overview-actions{grid-template-columns:1fr}.oy-app .oy-header h1{overflow-wrap:normal;word-break:normal}}
+
+/* Fintak shared demo palette. Dark surface and semantic status colours retained. */
+.oy-app:not(.oy-dark){--bg:#f5f7fa;--ink:#08234d;--muted:#44566e;--line:#d9e4ef}.oy-app{--brand:#17449a}.oy-side{background:#08234d}.oy-side nav a:hover,.oy-side nav a[aria-current=page]{background:#17449a}.oy-hero{background:linear-gradient(135deg,#08234d,#17449a)}.oy-hero-meta{color:#dceaff}
