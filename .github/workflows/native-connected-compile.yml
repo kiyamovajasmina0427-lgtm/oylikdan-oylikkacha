@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compile:
-    if: github.head_ref == 'feature/g7-native-profile-payments' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.head_ref == 'feature/g4-native-protection' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
