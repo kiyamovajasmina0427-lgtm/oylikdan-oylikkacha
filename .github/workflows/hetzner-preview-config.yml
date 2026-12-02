@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    if: github.head_ref == 'feature/g2-hetzner-preview-preparation' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.head_ref == 'feature/g2-hosted-device-test' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -34,4 +34,8 @@ jobs:
           bash -n backup.sh
           node --check bootstrap-fresh.mjs
           docker compose -f compose.yml --profile operator config --quiet
+          cp device.env.example .env.device-app
+          cp device.env.example .env.device-bootstrap
+          bash -n backup-device-test.sh
+          docker compose -f compose.device-test.yml --profile operator config --quiet
           echo 'PASS compose syntax only; no remote deployment, real secret, or TLS verification'
