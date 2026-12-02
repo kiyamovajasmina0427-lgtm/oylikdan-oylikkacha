@@ -10,3 +10,7 @@ export function syntheticPreviewEmail(value:unknown):boolean;
 export function financialWritesAllowed(env:Env):boolean;
 export function requiresPreviewAcceptance(env:Env):boolean;
 export function mobileProtocolTestEnabled(env:Env):boolean;
+
+export function isHostedDeviceTest(env:Env):boolean;
+export function allowDeviceRequest(env:Env,url:string):boolean;
+export function nativeFinanceWritesAllowed(env:Env):boolean;

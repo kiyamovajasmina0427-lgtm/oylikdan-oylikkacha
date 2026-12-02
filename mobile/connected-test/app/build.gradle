@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' }
+def deviceOrigin = providers.gradleProperty('deviceTestOrigin').orElse('').get()
+def hosted = !deviceOrigin.isEmpty()
+if (hosted) {
+ def u = new URI(deviceOrigin)
+ if (u.scheme != 'https' || u.host == null || !(u.host ==~ /[a-z0-9.-]+\.[a-z]{2,}/) || u.host.endsWith('.onrender.com') || u.host.endsWith('.local') || u.host.endsWith('.localhost') || u.rawAuthority != u.host || deviceOrigin != "https://"+u.host) throw new GradleException('Approved exact HTTPS device-test DNS origin required')
+}
+android {
+ buildFeatures { buildConfig true }
+ namespace 'uz.oylikplus.connectedtest'
+ compileSdk 35
+ defaultConfig {
+  applicationId 'uz.oylikplus.connectedtest'
+  minSdk 30
+  targetSdk 35
+  buildConfigField 'String', 'TEST_ORIGIN', '"'+(hosted?deviceOrigin:'http://127.0.0.1:3000')+'"'
+  buildConfigField 'boolean', 'HOSTED_TEST', hosted.toString()
+  manifestPlaceholders = [networkConfig:hosted?'@xml/network_security_hosted':'@xml/network_security_config',testLabel:hosted?'OYLIK+ Device TEST':'OYLIK+ Connected TEST']
+  if(hosted) applicationIdSuffix '.hosted'
+  versionCode 2
+  versionName hosted?'0.2-device-test':'0.2-connected-test'
+ }
+ buildTypes { debug { debuggable true } }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+androidComponents { beforeVariants(selector().withBuildType("release")) { it.enable = false } }

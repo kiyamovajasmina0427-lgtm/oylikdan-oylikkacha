@@ -8,3 +8,24 @@
 
 /* E6: independent mobile-sized cabinet screens and visible focus. */
 .account{grid-template-columns:238px minmax(0,1fr)}.account main{align-self:start;margin:0 auto;--panel:#fff;--ink:#142e32;--muted:#526b6b;--line:#dce7e4}.account .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.account .grid>*{min-width:0}.account nav a[aria-current=page]{color:#fff}.account .tx span{min-width:0;overflow-wrap:anywhere}.account main header p{margin:0 0 12px}.account [data-testid=readonly-cabinet]{background:#e5f3ed;border:1px solid #bcdacc;color:#164e3b;padding:12px 14px;border-radius:12px;font-size:14px}.account .sidebottom button:disabled{cursor:wait}@media(max-width:760px){.account .grid{grid-template-columns:minmax(0,1fr)}.account aside{min-width:0}.account aside nav{width:100%;overscroll-behavior-inline:contain;scrollbar-width:thin}.account main header{align-items:flex-start}.account main header select{max-width:100%!important}.account .hero-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.account .hero-row>div{min-width:0}.account .hero-row b{overflow-wrap:anywhere}}@media(max-width:480px){.account .accountform label{grid-column:auto}.account article{padding:16px}}
+
+/* F3: private workspace, legible navigation and clear read-only state. */
+.account{background:var(--oy-surface,#f3f7f5);font-family:system-ui,sans-serif}
+.account aside{background:#083c31;padding:24px 16px;gap:8px}.account aside nav{margin-top:18px;gap:6px}
+.account aside nav a{gap:10px;line-height:1.35;border-radius:12px;padding:10px 12px}
+.account .account-nav-icon{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;font-size:19px;font-weight:600;color:#b3e4d2;background:#ffffff12;border-radius:8px}
+.account nav a[aria-current=page] .account-nav-icon{background:#d8f4e8;color:#075442}
+.account main{position:relative;padding:clamp(16px,3vw,38px)}
+.account main h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.035em;margin-bottom:8px}
+.account main header{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.account main header small{font-size:10px;letter-spacing:.055em;font-weight:700;color:#41635c}
+.account main header select{min-width:0}.account .hero{background:linear-gradient(145deg,#063b32,#09634d);border-radius:26px;box-shadow:0 10px 28px #063b321a}
+.account .hero h2{letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.account .hero-row{border-top:1px solid #ffffff35;padding-top:16px;gap:14px}
+.account .hero-row>div{flex:1 1 110px;min-width:0}.account .hero-row b{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.account .hero-row .account-limit b{color:#d7fce8}
+.account article{border-radius:20px;box-shadow:0 5px 20px #102f2909}
+.account .account-loading{display:flex;align-items:center;gap:12px;padding:12px 16px;background:white;border:1px solid var(--line);border-radius:12px}
+.account .account-loading span{width:18px;height:18px;border:2px solid #cbdad5;border-top-color:#047857;border-radius:50%}
+.account .account-skip{position:absolute;left:12px;top:-1000px;background:white;padding:12px;z-index:30;border:1px solid #047857;border-radius:8px}.account .account-skip:focus{top:12px}
+@media(max-width:760px){.account aside{padding:14px 12px}.account aside nav{margin:4px 0;gap:6px}.account aside nav a{padding:7px 10px;font-size:12px;min-height:44px}.account .account-nav-icon{width:24px;height:24px;flex-basis:24px;font-size:16px}.account .sidebottom{padding-top:0;gap:4px}.account .sidebottom a,.account .sidebottom button{font-size:12px;padding:6px 10px}.account .hero-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
