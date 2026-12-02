@@ -154,11 +154,15 @@ public final class MainActivity extends Activity {
   showAuth(false);run(()->{try{api.request("/api/auth/sign-out",json());}catch(Exception ignored){}finally{api.clear();}},()->{showAuth(false);status.setText("Lokal sessiya yopildi.");});
  }
 
+ private String screenTitle(String target){switch(target){case "home":return "Moliyaviy nazorat";case "budget":return "Budjet rejasi";case "ledger":return "Tranzaksiyalar";case "tools":return "Vositalar";case "income":return "Daromadlar";case "calendar":return "Moliyaviy kalendar";case "goals":return "Jamg‘arma maqsadlari";case "forecast":return "Maoshgacha prognoz";case "analytics":return "Moliyaviy statistika";default:return "Profil";}}
+ private void toolsBack(){add(body,button("Vositalarga qaytish",()->show("tools"),false),0);}
+ private void confirmAction(String title,Runnable action){new android.app.AlertDialog.Builder(this).setMessage(title).setNegativeButton("Bekor qilish",null).setPositiveButton("Tasdiqlash",(d,w)->{if(!locked&&foreground&&!busy)action.run();}).show();}
+ private void financeAction(String action,String id,String route){run(()->{api.request("/api/finance",json("workspace",workspace,"action",action,"id",id));refresh();},()->show(route));}
  private void refresh()throws Exception{finance=api.request("/api/finance?workspace="+java.net.URLEncoder.encode(workspace,"UTF-8"),null);}
  private String money(long n){return String.format(Locale.US,"%,d",n).replace(',',' ')+" so‘m";}
- private void show(String target){if(workspace.isEmpty()||finance==null){showAuth(false);return;}if(locked||!foreground){resumeScreen=target;showGate();return;}screen=target;base(target.equals("home")?"Moliyaviy nazorat":target.equals("budget")?"Budjet rejasi":target.equals("ledger")?"Tranzaksiyalar":"Profil",true);
+ private void show(String target){if(workspace.isEmpty()||finance==null){showAuth(false);return;}if(locked||!foreground){resumeScreen=target;showGate();return;}screen=target;base(screenTitle(target),true);
   if(target.equals("home")){
-   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(20),dp(18),dp(20),dp(18));card.setBackground(shape(GREEN,22));add(card,text("Joriy balans",14,Color.WHITE,false),8);add(card,text(money(finance.optLong("balance")),32,Color.WHITE,true),8);JSONObject forecast=finance.optJSONObject("forecast");add(card,text(forecast==null?"Kunlik limit: reja kerak":"Kunlik limit: "+money(forecast.optLong("limit")),16,Color.WHITE,true),0);add(body,card,14);add(body,button("Serverdan yangilash",()->run(this::refresh,()->show("home")),false),8);add(body,button("Budjetni sozlash",()->show("budget"),true),8);add(body,button("Xarajat kiritish",()->show("ledger"),false),0);
+   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(20),dp(18),dp(20),dp(18));card.setBackground(shape(GREEN,22));add(card,text("Joriy balans",14,Color.WHITE,false),8);add(card,text(money(finance.optLong("balance")),32,Color.WHITE,true),8);JSONObject forecast=finance.optJSONObject("forecast");add(card,text(forecast==null?"Kunlik limit: reja kerak":"Kunlik limit: "+money(forecast.optLong("limit")),16,Color.WHITE,true),0);add(body,card,14);add(body,button("Serverdan yangilash",()->run(this::refresh,()->show("home")),false),8);add(body,button("Budjetni sozlash",()->show("budget"),true),8);add(body,button("Xarajat kiritish",()->show("ledger"),false),8);add(body,button("Moliyaviy vositalar",()->show("tools"),false),0);
   }else if(target.equals("budget")){
    JSONObject p=finance.optJSONObject("profile");int number=InputType.TYPE_CLASS_NUMBER;EditText opening=field("Boshlang‘ich balans",p==null?"0":p.optString("openingBalance"),number|InputType.TYPE_NUMBER_FLAG_SIGNED),reserve=field("Zaxira",p==null?"0":p.optString("reserve"),number),daily=field("Kunlik xarajat",p==null?"0":p.optString("dailySpend"),number),payday=field("Maosh sanasi (YYYY-MM-DD)",p==null?LocalDate.parse(finance.optString("today")).plusDays(12).toString():p.optString("payday"),InputType.TYPE_CLASS_TEXT);
    add(body,button("Rejani saqlash",()->{try{long o=Long.parseLong(value(opening)),r=Long.parseLong(value(reserve)),d=Long.parseLong(value(daily));String day=LocalDate.parse(value(payday)).toString();run(()->{api.request("/api/finance",json("workspace",workspace,"action","profile","openingBalance",o,"reserve",r,"dailySpend",d,"payday",day));refresh();},()->{show("home");status.setText("Reja serverga saqlandi.");});}catch(Exception ex){status.setText("Qiymatlarni tekshiring.");}},true),0);
@@ -166,6 +170,52 @@ public final class MainActivity extends Activity {
    EditText name=field("Xarajat nomi","",InputType.TYPE_CLASS_TEXT),amount=field("Summa","",InputType.TYPE_CLASS_NUMBER);
    add(body,button("Xarajatni saqlash",()->{try{String n=value(name);long a=Long.parseLong(value(amount));if(n.isEmpty()||a<1)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","entry","kind","EXPENSE","name",n,"category","Demo","amount",a,"date",finance.getString("today")));refresh();},()->{show("ledger");status.setText("Xarajat serverga saqlandi.");});}catch(Exception ex){status.setText("Qiymatlarni tekshiring.");}},true),12);
    JSONArray rows=finance.optJSONArray("entries");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row!=null)add(body,text(row.optString("name")+" · "+money(row.optLong("amount")),16,INK,false),12);}
+  }else if(target.equals("tools")){
+   add(body,text("Har bir vosita alohida ochiladi. Ma’lumotlar test serveridan olinadi.",14,MUTED,false),12);
+   for(String route:new String[]{"income","calendar","goals","forecast","analytics"})add(body,button(screenTitle(route),()->show(route),false),10);
+  }else if(target.equals("income")){
+   EditText name=field("Daromad nomi","",InputType.TYPE_CLASS_TEXT),amount=field("Daromad summasi","",InputType.TYPE_CLASS_NUMBER);
+   add(body,button("Daromadni saqlash",()->{try{String n=value(name);long v=Long.parseLong(value(amount));if(n.isEmpty()||n.length()>100||v<1||v>1000000000L)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","entry","kind","INCOME","name",n,"category","Demo daromad","amount",v,"date",finance.getString("today")));refresh();},()->show("income"));}catch(Exception e){status.setText("Qiymatlarni tekshiring.");}},true),12);
+   JSONArray rows=finance.optJSONArray("entries");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item!=null&&"INCOME".equals(item.optString("kind")))add(body,text(item.optString("name")+" · +"+money(item.optLong("amount")),16,INK,false),12);}
+   toolsBack();
+  }else if(target.equals("calendar")){
+   EditText name=field("Reja nomi","",InputType.TYPE_CLASS_TEXT),amount=field("Reja summasi","",InputType.TYPE_CLASS_NUMBER),date=field("Sana (YYYY-MM-DD)",finance.optString("today"),InputType.TYPE_CLASS_TEXT);
+   Spinner kind=new Spinner(this);kind.setContentDescription("Reja turi");kind.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Xarajat","Daromad"}));add(body,kind,10);
+   add(body,button("Rejani qo‘shish",()->{try{String n=value(name),day=LocalDate.parse(value(date)).toString(),k=kind.getSelectedItemPosition()==0?"EXPENSE":"INCOME";long v=Long.parseLong(value(amount));if(n.isEmpty()||n.length()>100||v<1||v>1000000000L)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","plan","kind",k,"name",n,"amount",v,"date",day));refresh();},()->show("calendar"));}catch(Exception e){status.setText("Qiymatlarni tekshiring.");}},true),12);
+   JSONArray rows=finance.optJSONArray("planned");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item==null)continue;String id=item.optString("id");add(body,text(item.optString("name")+" · "+item.optString("date")+" · "+money(item.optLong("amount")),15,INK,false),6);if(!id.isEmpty()){add(body,button("Bekor qilish",()->confirmAction("Rejani bekor qilasizmi?",()->financeAction("deletePlan",id,"calendar")),false),8);}}
+   toolsBack();
+  }else if(target.equals("goals")){
+   add(body,text("Jamg‘arma maqsadi — reja qaydi. Pul avtomatik ajratilmaydi yoki ko‘chirilmaydi.",14,MUTED,false),12);
+   EditText name=field("Maqsad nomi","",InputType.TYPE_CLASS_TEXT),amount=field("Maqsad summasi","",InputType.TYPE_CLASS_NUMBER);
+   add(body,button("Maqsad yaratish",()->{try{String n=value(name);long v=Long.parseLong(value(amount));if(n.isEmpty()||n.length()>100||v<1||v>1000000000L)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","goal","name",n,"target",v,"saved",0));refresh();},()->show("goals"));}catch(Exception e){status.setText("Qiymatlarni tekshiring.");}},true),12);
+   JSONArray rows=finance.optJSONArray("goals");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item==null)continue;String id=item.optString("id");long targetAmount=item.optLong("target"),saved=item.optLong("saved");add(body,text(item.optString("name")+" · "+money(saved)+" / "+money(targetAmount),16,INK,true),8);
+    ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgress(targetAmount>0?(int)Math.min(100,100*saved/targetAmount):0);add(body,progress,8);
+    EditText recorded=field("Jamg‘arilgan summa",String.valueOf(saved),InputType.TYPE_CLASS_NUMBER);
+    add(body,button("Qaydni yangilash",()->{try{long v=Long.parseLong(value(recorded));if(v<0||v>targetAmount)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","updateGoal","id",id,"saved",v));refresh();},()->show("goals"));}catch(Exception e){status.setText("Maqsad summasidan oshmasligi kerak.");}},false),8);
+    add(body,button("Maqsadni o‘chirish",()->confirmAction("Maqsadni o‘chirasizmi?",()->financeAction("deleteGoal",id,"goals")),false),12);
+   }
+   toolsBack();
+  }else if(target.equals("forecast")){
+   JSONObject forecast=finance.optJSONObject("forecast");
+   if(forecast==null||forecast.optInt("days")<1)add(body,text("Prognoz uchun budjet va maosh sanasini sozlang.",16,MUTED,false),12);
+   else{
+    add(body,text("Maoshgacha "+forecast.optInt("days")+" kun",18,INK,true),8);
+    add(body,text("Kunlik xavfsiz limit: "+money(forecast.optLong("limit")),24,GREEN,true),12);
+    add(body,text("Kutilayotgan yakuniy balans: "+money(forecast.optLong("endBalance")),17,INK,true),10);
+    String risk=forecast.optString("risk");String label="SHORTFALL".equals(risk)?"Yetishmovchilik xavfi":"RESERVE".equals(risk)?"Zaxiraga tegish xavfi":"UNFUNDED".equals(risk)?"Reja to‘liq qoplanmagan":"OK".equals(risk)?"Reja bo‘yicha xavf aniqlanmadi":"Prognozni tekshiring";
+    add(body,text("Risk Radar: "+label,15,MUTED,false),12);
+    JSONArray rows=forecast.optJSONArray("rows");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item!=null)add(body,text(item.optString("date")+" · "+money(item.optLong("balance")),14,INK,false),7);}
+    add(body,text("Server hisob-kitobi. Prognoz kafolat emas.",13,MUTED,false),12);
+   }
+   toolsBack();
+  }else if(target.equals("analytics")){
+   long income=0,expense=0;JSONArray rows=finance.optJSONArray("entries");int count=rows==null?0:rows.length();
+   if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item!=null){if("INCOME".equals(item.optString("kind")))income+=item.optLong("amount");else if("EXPENSE".equals(item.optString("kind")))expense+=item.optLong("amount");}}
+   add(body,text("Jami qayd etilgan daromad",14,MUTED,false),6);add(body,text(money(income),27,GREEN,true),12);
+   add(body,text("Jami qayd etilgan xarajat",14,MUTED,false),6);add(body,text(money(expense),27,INK,true),12);
+   add(body,text("Tranzaksiyalar soni: "+count,15,INK,false),12);
+   add(body,text("Joriy moliyaviy muhitdagi barcha qaydlar. Boshlang‘ich balans daromad hisoblanmaydi.",14,MUTED,false),12);
+   toolsBack();
   }else{
    add(body,text("Serverdagi test sessiyasi. Parol va sessiya diskda saqlanmaydi.",14,MUTED,false),16);
    add(body,button("Biometrik kirishni sozlash",()->{if(strongBiometrics()){promptBiometric(true);}else status.setText("Qurilmada kuchli biometrika mavjud emas yoki sozlanmagan.");},false),10);
@@ -173,6 +223,6 @@ public final class MainActivity extends Activity {
    add(body,button("Chiqish",this::signOut,true),0);
   }
  }
- @Override public void onBackPressed(){if(busy)return;if(locked&&!workspace.isEmpty()){if(screen.equals("pin-setup")||screen.equals("lock"))signOut();return;}if(!workspace.isEmpty()&&!screen.equals("home"))show("home");else if(screen.equals("register"))showPhone();else if(screen.equals("phone"))showPassport();else if(screen.equals("passport"))showIdentityOptions();else if(screen.equals("identity"))showAuth(false);else super.onBackPressed();}
+ @Override public void onBackPressed(){if(busy)return;if(locked&&!workspace.isEmpty()){if(screen.equals("pin-setup")||screen.equals("lock"))signOut();return;}if(!workspace.isEmpty()&&java.util.Arrays.asList("income","calendar","goals","forecast","analytics").contains(screen))show("tools");else if(!workspace.isEmpty()&&!screen.equals("home"))show("home");else if(screen.equals("register"))showPhone();else if(screen.equals("phone"))showPassport();else if(screen.equals("passport"))showIdentityOptions();else if(screen.equals("identity"))showAuth(false);else super.onBackPressed();}
  @Override protected void onDestroy(){cancelBiometric();pin.clear();super.onDestroy();worker.shutdownNow();}
 }
