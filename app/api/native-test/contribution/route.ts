@@ -1,9 +1,9 @@
 import {session,originOK,domainRate,fail} from '../../../../lib/guard';
-import {allowTestRequest} from '../../../../shared/environment.mjs';
+import {allowTestRequest,allowDeviceRequest} from '../../../../shared/environment.mjs';
 import {splitMinor} from '../../../../shared/finance/analytics.mjs';
 export const dynamic='force-dynamic';
 export async function POST(req:Request){
- if(!allowTestRequest(process.env,req.url))return fail('Not found',404);
+ if(!allowTestRequest(process.env,req.url)&&!allowDeviceRequest(process.env,req.url))return fail('Not found',404);
  const s=await session(req);if(!s)return fail('Unauthorized',401);
  if(!originOK(req))return fail('Forbidden',403);
  if(!await domainRate(s.user.id,'native-contribution',30))return fail('Rate limited',429);
