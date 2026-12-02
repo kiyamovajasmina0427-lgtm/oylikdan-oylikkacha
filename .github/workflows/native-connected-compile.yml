@@ -65,6 +65,10 @@ jobs:
           test -s mobile/connected-test/app/build/outputs/mapping/release/mapping.txt
           (cd connected-artifact/unsigned-r8-template && sha256sum *.apk *.aab > SHA256SUMS.txt)
           echo 'Unsigned non-debug synthetic candidate; not installable/distributable. Example.org target; production signing not approved.' > connected-artifact/unsigned-r8-template/README.txt
+      - name: Android release lint
+        run: |
+          gradle --no-daemon -p mobile/connected-test -PdeviceTestOrigin=https://device-test.example.org -PsecurityReleaseCandidate=true lintRelease
+          cp mobile/connected-test/app/build/reports/lint-results-release.xml connected-artifact/unsigned-r8-template/
       - name: Document compile-only scope
         run: |
           printf '%s\n' 'DEBUG LOCAL TEST ONLY; native runtime, physical device, HTTPS and biometrics NOT validated.' > connected-artifact/README.txt
