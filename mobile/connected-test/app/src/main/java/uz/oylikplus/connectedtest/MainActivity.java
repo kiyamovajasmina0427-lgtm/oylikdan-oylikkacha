@@ -38,16 +38,18 @@ public final class MainActivity extends Activity {
  private final java.util.ArrayList<String> demoReceipts=new java.util.ArrayList<>();
  private boolean busy=false;
  private final SessionPin pin=new SessionPin();
+ private final SessionBiometric biometric=new SessionBiometric();
+ private long lockEpoch=0;
  private boolean foreground=false,locked=true,biometricEnabled=false;
  private CancellationSignal biometricSignal;
  private android.app.AlertDialog confirmation;
  private String resumeScreen="home";
  private boolean demoIdentityReviewed=false,demoPhoneReviewed=false;
  interface Work { void run() throws Exception; }
- @Override public void onCreate(Bundle state){super.onCreate(state);palette();getWindow().setDecorFitsSystemWindows(false);getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);updateBars();pin.clear();showWelcome();}
- @Override protected void onResume(){super.onResume();foreground=true;if(!workspace.isEmpty()&&finance!=null&&locked)showGate();}
- @Override protected void onPause(){foreground=false;if(confirmation!=null){confirmation.dismiss();confirmation=null;}super.onPause();}
- @Override protected void onStop(){foreground=false;locked=true;cancelBiometric();if(!workspace.isEmpty()&&finance!=null){resumeScreen=screen.equals("lock")||screen.equals("pin-setup")?resumeScreen:screen;showGate();}super.onStop();}
+ @Override public void onCreate(Bundle state){super.onCreate(state);palette();getWindow().setDecorFitsSystemWindows(false);getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);updateBars();pin.clear();biometric.clear();showWelcome();}
+ @Override protected void onResume(){super.onResume();foreground=true;if(!workspace.isEmpty()&&finance!=null&&locked&&biometricSignal==null)showGate();}
+ @Override protected void onPause(){foreground=false;lockEpoch++;if(confirmation!=null){confirmation.dismiss();confirmation=null;}if(biometricSignal==null&&!workspace.isEmpty()&&finance!=null){if(!locked)resumeScreen=screen;locked=true;showGate();}super.onPause();}
+ @Override protected void onStop(){foreground=false;lockEpoch++;locked=true;cancelBiometric();if(!workspace.isEmpty()&&finance!=null){resumeScreen=screen.equals("lock")||screen.equals("pin-setup")?resumeScreen:screen;showGate();}super.onStop();}
  private void updateBars(){WindowInsetsController c=getWindow().getInsetsController();int flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;if(c!=null)c.setSystemBarsAppearance(dark?0:flags,flags);}
  private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
  private GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
@@ -105,7 +107,7 @@ public final class MainActivity extends Activity {
  }
  private void showAuth(boolean register){
   if(register&&(!demoIdentityReviewed||!demoPhoneReviewed)){showIdentityOptions();return;}
-  if(!register){demoIdentityReviewed=false;demoPhoneReviewed=false;pin.clear();locked=true;biometricEnabled=false;cancelBiometric();accountName="";accountEmail="";policy=null;demoCardAdded=false;demoReceipts.clear();}screen=register?"register":"login";base(register?"Ro‘yxatdan o‘tish":"Tizimga kirish",false);
+  if(!register){demoIdentityReviewed=false;demoPhoneReviewed=false;pin.clear();locked=true;disableBiometrics();accountName="";accountEmail="";policy=null;demoCardAdded=false;demoReceipts.clear();}screen=register?"register":"login";base(register?"Ro‘yxatdan o‘tish":"Tizimga kirish",false);
   add(body,text("Sinov serveri • faqat @example.test akkauntlari. Haqiqiy shaxsiy ma’lumot kiritmang.",14,MUTED,false),16);
   if(register)add(body,text("4 / 4  ·  Test akkaunti. Shaxs va telefon haqiqiy tasdiqlanmagan.",14,GREEN,true),12);
   EditText name=register?field("Ism","Demo Sinov",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_WORDS):null;
@@ -165,38 +167,41 @@ public final class MainActivity extends Activity {
    add(body,button("PIN kodni saqlash",()->{
     String v=value(first),confirm=value(again);first.setText("");again.setText("");
     if(!validNewPin(v,confirm)){status.setText("Mos keladigan, taxmin qilish qiyin 6 xonali PIN kiriting.");return;}
-    try{pin.enroll(v);if(foreground){locked=false;show(resumeScreen);}else showGate();}catch(Exception e){pin.clear();status.setText("Qurilma xavfsizlik kaliti yaratilmadi.");}
+    try{pin.enroll(v);unlockAfterServerCheck();}catch(Exception e){pin.clear();status.setText("Qurilma xavfsizlik kaliti yaratilmadi.");}
    },true),10);
   }else{
    screen="lock";base("Ilova qulflangan",false);
    add(body,text("Davom etish uchun PIN yoki yoqilgan tizim biometrikasidan foydalaning.",14,MUTED,false),12);
    EditText code=pinField("PIN kod");
-   add(body,button("Qulfni ochish",()->{String v=value(code);code.setText("");try{if(pin.verify(v)){if(foreground){locked=false;show(resumeScreen);}return;}if(pin.exhausted()){signOut();return;}status.setText("PIN noto‘g‘ri. Qolgan urinishlar: "+pin.remaining());}catch(Exception e){signOut();}},true),10);
+   add(body,button("Qulfni ochish",()->{String v=value(code);code.setText("");try{if(pin.verify(v)){unlockAfterServerCheck();return;}if(pin.exhausted()){signOut();return;}status.setText("PIN noto‘g‘ri. Qolgan urinishlar: "+pin.remaining());}catch(Exception e){signOut();}},true),10);
    add(body,button("Barmoq izi / yuz orqali kirish",()->{if(biometricEnabled&&strongBiometrics())promptBiometric(false);else status.setText("Biometrik kirish yoqilmagan yoki qurilmada mavjud emas. PIN kiriting.");},false),10);
   }
   add(body,button("Akkauntdan chiqish",this::signOut,false),0);
  }
  private EditText pinField(String label){EditText v=field(label,"",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);v.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(6)});v.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);return v;}
+ private void disableBiometrics(){cancelBiometric();biometricEnabled=false;biometric.clear();}
+ private void unlockAfterServerCheck(){if(!foreground||!locked||busy||!pin.ready())return;final long epoch=lockEpoch;run(this::refresh,()->{if(!foreground||epoch!=lockEpoch||!pin.ready()){showGate();return;}locked=false;show(resumeScreen);});}
  private void promptBiometric(boolean enroll){
   if(!foreground||!pin.ready()||!strongBiometrics()||(!enroll&&!locked)||(enroll&&locked))return;
   cancelBiometric();
+  final SessionBiometric.Challenge challenge;try{challenge=biometric.begin(enroll);}catch(Exception e){disableBiometrics();status.setText("Biometrik kalit yaroqsiz. PIN orqali kiring va qayta sozlang.");return;}
   CancellationSignal signal=new CancellationSignal();biometricSignal=signal;
   BiometricPrompt prompt=new BiometricPrompt.Builder(this)
    .setTitle(enroll?"Biometrik kirishni yoqish":"Ilovani ochish")
    .setSubtitle("Qurilmangizdagi kuchli biometrika")
    .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-   .setNegativeButton("PIN kod",getMainExecutor(),(dialog,which)->{if(biometricSignal==signal)biometricSignal=null;})
+   .setNegativeButton("PIN kod",getMainExecutor(),(dialog,which)->{if(biometricSignal==signal){biometricSignal=null;if(enroll)disableBiometrics();}})
    .build();
-  prompt.authenticate(signal,getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
+  prompt.authenticate(new BiometricPrompt.CryptoObject(challenge.operation),signal,getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
    @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result){
     if(biometricSignal!=signal||!foreground||workspace.isEmpty()||!pin.ready())return;
-    biometricSignal=null;if(enroll&&!locked){biometricEnabled=true;status.setText("Biometrik kirish yoqildi.");}else if(!enroll&&locked&&biometricEnabled){pin.resetFailures();locked=false;show(resumeScreen);}
+    biometricSignal=null;try{if(result.getCryptoObject()==null||!challenge.finish(result.getCryptoObject().getMac()))throw new SecurityException("Invalid biometric proof");if(enroll&&!locked){biometricEnabled=true;status.setText("Biometrik kirish yoqildi.");}else if(!enroll&&locked&&biometricEnabled){pin.resetFailures();unlockAfterServerCheck();}}catch(Exception e){disableBiometrics();status.setText("Biometrik tasdiq kaliti yaroqsiz. PIN kiriting.");}
    }
-   @Override public void onAuthenticationError(int error,CharSequence message){if(biometricSignal==signal){biometricSignal=null;status.setText("Biometrik tasdiqlash bajarilmadi. PIN mavjud.");}}
+   @Override public void onAuthenticationError(int error,CharSequence message){if(biometricSignal==signal){biometricSignal=null;if(enroll)disableBiometrics();status.setText("Biometrik tasdiqlash bajarilmadi. PIN mavjud.");}}
   });
  }
  private void signOut(){
-  if(busy)return;cancelBiometric();locked=true;pin.clear();biometricEnabled=false;workspace="";finance=null;
+  if(busy)return;disableBiometrics();locked=true;lockEpoch++;pin.clear();workspace="";finance=null;
   showAuth(false);final boolean[] revoked={false};run(()->{try{JSONObject result=api.request("/api/auth/sign-out",json());revoked[0]=result.optBoolean("success",false);}catch(Exception ignored){}finally{api.clear();}},()->{showAuth(false);status.setText(revoked[0]?"Sessiya serverda va qurilmada yopildi.":"Lokal sessiya yopildi. Server sessiyasi bekor qilingani tasdiqlanmadi.");});
  }
 
@@ -365,14 +370,14 @@ public final class MainActivity extends Activity {
    add(body,text("Biometrika: "+(biometricEnabled?"Yoqilgan":"O‘chirilgan"),16,INK,true),10);
    add(body,button("PIN kodni o‘zgartirish",()->show("pin-change"),false),8);
    add(body,button("Biometrik kirishni sozlash",()->{if(strongBiometrics())promptBiometric(true);else status.setText("Qurilmada kuchli biometrika mavjud emas yoki sozlanmagan.");},false),8);
-   add(body,button("Biometrik kirishni o‘chirish",()->{biometricEnabled=false;show("security-center");},false),8);
+   add(body,button("Biometrik kirishni o‘chirish",()->{disableBiometrics();show("security-center");},false),8);
    add(body,button("Ilovani qulflash",()->{resumeScreen="home";locked=true;showGate();},true),8);
    add(body,text("Faol qurilmalar: faqat joriy test sessiyasi. Masofaviy qurilmalarni boshqarish ulanmagan.",14,MUTED,false),12);
    profileBack();
   }else if(target.equals("pin-change")){
    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
    EditText old=pinField("Amaldagi PIN"),first=pinField("Yangi PIN"),again=pinField("PIN kodni takrorlang");
-   add(body,button("PIN kodni yangilash",()->{String previous=value(old),next=value(first),confirm=value(again);old.setText("");first.setText("");again.setText("");if(!validNewPin(next,confirm)||next.equals(previous)){status.setText("Yangi mos va murakkabroq PIN kiriting.");return;}try{if(!pin.verify(previous)){if(pin.exhausted())signOut();else status.setText("Amaldagi PIN noto‘g‘ri. Qolgan urinishlar: "+pin.remaining());return;}pin.enroll(next);biometricEnabled=false;show("security-center");status.setText("PIN yangilandi. Biometrikani qayta yoqing.");}catch(Exception e){signOut();}},true),12);profileBack();
+   add(body,button("PIN kodni yangilash",()->{String previous=value(old),next=value(first),confirm=value(again);old.setText("");first.setText("");again.setText("");if(!validNewPin(next,confirm)||next.equals(previous)){status.setText("Yangi mos va murakkabroq PIN kiriting.");return;}try{if(!pin.verify(previous)){if(pin.exhausted())signOut();else status.setText("Amaldagi PIN noto‘g‘ri. Qolgan urinishlar: "+pin.remaining());return;}pin.enroll(next);disableBiometrics();show("security-center");status.setText("PIN yangilandi. Biometrikani qayta yoqing.");}catch(Exception e){signOut();}},true),12);profileBack();
   }else if(target.equals("settings")){
    add(body,text("Interfeys tili: O‘zbekcha",16,INK,true),10);
    add(body,button("Til sozlamalari",()->status.setText("Hozir faqat o‘zbek tili mavjud."),false),8);
@@ -393,5 +398,5 @@ public final class MainActivity extends Activity {
   }
  }
  @Override public void onBackPressed(){if(busy)return;if(locked&&!workspace.isEmpty()){if(screen.equals("pin-setup")||screen.equals("lock"))signOut();return;}if(!workspace.isEmpty()&&java.util.Arrays.asList("income","calendar","goals","forecast","analytics","simulator","assistant","family","debt","contribution","protection","help","education").contains(screen))show("tools");else if(!workspace.isEmpty()&&java.util.Arrays.asList("cards","transfer","service-pay","payment-history").contains(screen))show("payments");else if(!workspace.isEmpty()&&screen.equals("card-add"))show("cards");else if(!workspace.isEmpty()&&java.util.Arrays.asList("identity-profile","security-center","pin-change","settings","support","privacy","terms").contains(screen))show("profile");else if(!workspace.isEmpty()&&!screen.equals("home"))show("home");else if(screen.equals("consent"))signOut();else if(screen.equals("register"))showPhone();else if(screen.equals("phone"))showPassport();else if(screen.equals("passport"))showIdentityOptions();else if(screen.equals("identity")||screen.equals("recovery"))showAuth(false);else if(screen.equals("login"))showWelcome();else super.onBackPressed();}
- @Override protected void onDestroy(){cancelBiometric();if(confirmation!=null)confirmation.dismiss();pin.clear();super.onDestroy();worker.shutdownNow();}
+ @Override protected void onDestroy(){cancelBiometric();if(confirmation!=null)confirmation.dismiss();pin.clear();biometric.clear();super.onDestroy();worker.shutdownNow();}
 }
