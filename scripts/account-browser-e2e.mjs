@@ -19,6 +19,7 @@ const {id:workspace}=await (await setup('/api/workspaces',{type:'PERSONAL'},cook
 const today=tashkentDate();
 await setup('/api/finance',{workspace,action:'profile',openingBalance:2000000,reserve:500000,dailySpend:50000,payday:addDays(today,10)},cookie);
 await setup('/api/finance',{workspace,action:'entry',kind:'EXPENSE',name:'Synthetic expense',category:'Food',amount:200000,date:today},cookie);
+const studentEmail=randomUUID()+'@example.test';const studentReg=await setup('/api/auth/sign-up/email',{name:'Synthetic Student',email:studentEmail,password});const studentCookie=studentReg.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ');const studentIdentity=await fetch(editor+'/api/security',{method:'POST',headers:{origin:editor,'content-type':'application/json',cookie:studentCookie},body:JSON.stringify({action:'simulateIdentity',role:'STUDENT',provider:'ONEID'})});assert.equal(studentIdentity.status,201);const {id:studentWorkspace}=await (await setup('/api/workspaces',{type:'PERSONAL'},studentCookie)).json();await setup('/api/finance',{workspace:studentWorkspace,action:'profile',openingBalance:1800000,reserve:250000,dailySpend:45000,payday:addDays(today,12)},studentCookie);
 const visual=process.env.OYLIK_VISUAL_EVIDENCE==='1';
 if(visual)await mkdir('visual-evidence',{recursive:true});
 const browser=await chromium.launch({headless:true});
@@ -70,4 +71,5 @@ try{
    console.log('PASS authenticated cabinet '+width+'px, legal gate, navigation, read-only UI, logout');
   }finally{await ctx.close()}
  }
+ const ctx=await browser.newContext({viewport:{width:360,height:844}});try{const page=await ctx.newPage();await page.goto(editor+'/login');await page.getByLabel('Test email (@example.test)',{exact:true}).fill(studentEmail);await page.getByLabel('Parol',{exact:true}).fill(password);await page.getByRole('button',{name:'Davom etish',exact:true}).click();await page.waitForURL('**/account');await page.getByTestId('student-panel').waitFor();assert.match(await page.getByTestId('profile-label').innerText(),/Student/);assert.equal(await page.getByTestId('family-panel').count(),0);await page.getByRole('link',{name:'Stipendiya va xarajatlar'}).click();await page.locator('main[data-account-screen="ledger"]').waitFor();assert.equal(await page.locator('#student-categories option').count(),8);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));console.log('PASS student profile and category navigation');}finally{await ctx.close()}
 }finally{await browser.close()}
