@@ -12,7 +12,7 @@ final class Api {
  static final boolean HOSTED=BuildConfig.HOSTED_TEST;
  private String pendingFinanceBody,pendingFinanceKey;
  private final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER);
- private static final Set<String> PATHS = Set.of("/api/auth/sign-up/email", "/api/auth/sign-in/email", "/api/auth/sign-out", "/api/auth/get-session", "/api/workspaces", "/api/finance", "/api/assistant", "/api/native-test/simulate", "/api/native-test/contribution", "/api/smart-finance", "/api/protection", "/api/legal");
+ private static final Set<String> PATHS = Set.of("/api/auth/sign-up/email", "/api/auth/sign-in/email", "/api/auth/sign-out", "/api/auth/get-session", "/api/workspaces", "/api/finance", "/api/assistant", "/api/native-test/simulate", "/api/native-test/contribution", "/api/smart-finance", "/api/protection", "/api/legal", "/api/family");
  static final class Failure extends Exception {
   final int status;
   Failure(int status) { super("Request failed"); this.status = status; }
@@ -23,7 +23,7 @@ final class Api {
   URI uri = URI.create(ORIGIN + path);
   if (!ORIGIN.equals(uri.getScheme()+"://"+uri.getRawAuthority()) || !PATHS.contains(uri.getPath()) || uri.getFragment()!=null) throw new SecurityException("Local test origin only");
   if(HOSTED&&(!"https".equals(uri.getScheme())||uri.getUserInfo()!=null))throw new SecurityException("HTTPS required");
-  if(HOSTED&&("/api/smart-finance".equals(uri.getPath())||"/api/protection".equals(uri.getPath())))throw new Failure(403);
+  if(HOSTED&&("/api/smart-finance".equals(uri.getPath())||"/api/protection".equals(uri.getPath())||"/api/family".equals(uri.getPath())))throw new Failure(403);
   if(invite!=null&&(!HOSTED||!"/api/auth/sign-up/email".equals(path)||!invite.matches("[a-f0-9]{64}")))throw new SecurityException("Invalid invite usage");
   boolean financeWrite=body!=null&&"/api/finance".equals(uri.getPath());
   if(financeWrite){String payload=body.toString();if(pendingFinanceKey!=null&&!payload.equals(pendingFinanceBody))throw new Failure(425);if(pendingFinanceKey==null){pendingFinanceBody=payload;pendingFinanceKey=UUID.randomUUID().toString();}}
