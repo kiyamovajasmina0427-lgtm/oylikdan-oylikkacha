@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'uz.oylikplus.connectedtest'
+ compileSdk 35
+ defaultConfig {
+  applicationId 'uz.oylikplus.connectedtest'
+  minSdk 30
+  targetSdk 35
+  versionCode 1
+  versionName '0.1-connected-test'
+ }
+ buildTypes { debug { debuggable true } }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+androidComponents { beforeVariants(selector().withBuildType("release")) { it.enable = false } }
