@@ -21,3 +21,15 @@ assert hosted.find("base-config").get("cleartextTrafficPermitted")=="false"
 assert hosted.find("base-config/trust-anchors/certificates").get("src")=="system"
 assert not hosted.findall("domain-config") and not hosted.findall("debug-overrides")
 print("PASS explicit backup exclusions and hosted network source configuration")
+
+# Compatibility policy: no biometric hardware is a mandatory install feature.
+features=ET.parse(root/"AndroidManifest.xml").getroot().findall("uses-feature")
+for name in ("android.hardware.fingerprint","android.hardware.biometrics.face","android.hardware.biometrics.iris"):
+    matching=[feature for feature in features if feature.get(ns+"name")==name]
+    assert len(matching)==1 and matching[0].get(ns+"required")=="false", name
+activity=(root/"java/uz/oylikplus/connectedtest/MainActivity.java").read_text()
+assert 'startupBlocked("SEC-01",e);return;' in activity
+assert activity.index("FLAG_SECURE") < activity.index("api=new Api()") < activity.index("showWelcome();startupReady=true")
+assert 'if(!startupReady)return;foreground=true;' in activity
+assert 'catch(RuntimeException|LinkageError unavailable){return false;}' in activity
+print("PASS optional biometric features and fail-closed startup source policy (not runtime validation)")
