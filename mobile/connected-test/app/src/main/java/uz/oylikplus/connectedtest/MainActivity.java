@@ -21,7 +21,9 @@ import java.util.concurrent.Executors;
 
 /** Native Views, not WebView. Only the disposable loopback backend is permitted. */
 public final class MainActivity extends Activity {
- private static final int INK=Color.rgb(17,43,41), GREEN=Color.rgb(6,95,70), BG=Color.rgb(245,248,247), MUTED=Color.rgb(64,91,87);
+ private int INK,GREEN,BG,MUTED,SURFACE,LINE,ACCENT,CARD;
+ private boolean dark=false;
+ private void palette(){dark=getPreferences(MODE_PRIVATE).getBoolean("dark_mode",false);INK=NativeStyle.ink(dark);GREEN=NativeStyle.accent(dark);BG=NativeStyle.background(dark);MUTED=NativeStyle.muted(dark);SURFACE=NativeStyle.surface(dark);LINE=NativeStyle.line(dark);ACCENT=NativeStyle.accent(dark);CARD=NativeStyle.CARD;}
  private final Api api=new Api();
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
  private LinearLayout root,body,bar;
@@ -39,27 +41,31 @@ public final class MainActivity extends Activity {
  private String resumeScreen="home";
  private boolean demoIdentityReviewed=false,demoPhoneReviewed=false;
  interface Work { void run() throws Exception; }
- @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().setDecorFitsSystemWindows(false);getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);getWindow().getInsetsController().setSystemBarsAppearance(WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);pin.clear();showWelcome();}
+ @Override public void onCreate(Bundle state){super.onCreate(state);palette();getWindow().setDecorFitsSystemWindows(false);getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);updateBars();pin.clear();showWelcome();}
  @Override protected void onResume(){super.onResume();foreground=true;if(!workspace.isEmpty()&&finance!=null&&locked)showGate();}
  @Override protected void onStop(){foreground=false;locked=true;cancelBiometric();if(!workspace.isEmpty()&&finance!=null){resumeScreen=screen.equals("lock")||screen.equals("pin-setup")?resumeScreen:screen;showGate();}super.onStop();}
+ private void updateBars(){WindowInsetsController c=getWindow().getInsetsController();int flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;if(c!=null)c.setSystemBarsAppearance(dark?0:flags,flags);}
  private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
  private GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
+ private GradientDrawable outlined(int color,int radius){GradientDrawable d=shape(color,radius);d.setStroke(dp(1),LINE);return d;}
+ private android.graphics.drawable.Drawable ripple(int color,boolean primary){return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(dark?0x33ffffff:0x22112b29),primary?shape(color,14):outlined(color,14),null);}
  private TextView text(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
  private void add(LinearLayout parent,View v,int bottom){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(bottom);parent.addView(v,p);}
- private Button button(String label, Runnable action, boolean primary){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(48));b.setTextColor(primary?Color.WHITE:GREEN);b.setBackground(shape(primary?GREEN:Color.WHITE,12));b.setOnClickListener(v->{if(!busy)action.run();});return b;}
+ private Button button(String label, Runnable action, boolean primary){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(14);b.setTypeface(null,Typeface.BOLD);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setTextColor(primary?Color.WHITE:INK);b.setBackground(ripple(primary?CARD:SURFACE,primary));b.setStateListAnimator(null);b.setOnClickListener(v->{if(!busy){hideKeyboard();action.run();}});return b;}
  private void base(String title,boolean signedIn){
-  getWindow().setFlags(signedIn?0:WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE);
-  root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(BG);
-  root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets bars=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=i.getInsets(WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));return WindowInsets.CONSUMED;});
+  getWindow().setFlags(signedIn?0:WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE);updateBars();bar=null;
+  root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(BG);root.setFocusableInTouchMode(true);
+  root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets bars=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=i.getInsets(WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));if(bar!=null)bar.setVisibility(i.isVisible(WindowInsets.Type.ime())?View.GONE:View.VISIBLE);return WindowInsets.CONSUMED;});
   setContentView(root);root.requestApplyInsets();
   LinearLayout header=new LinearLayout(this);header.setOrientation(LinearLayout.VERTICAL);header.setPadding(dp(20),dp(12),dp(20),dp(10));
-  add(header,text("OYLIK+  /  CONNECTED TEST",11,GREEN,true),6);add(header,text(title,26,INK,true),0);root.addView(header);
-  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(20),dp(4),dp(20),dp(20));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  status=text("",14,MUTED,false);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(body,status,8);
-  if(signedIn){bar=new LinearLayout(this);bar.setPadding(dp(8),dp(6),dp(8),dp(6));bar.setBackgroundColor(Color.WHITE);root.addView(bar);nav("Asosiy","home");nav("Budjet","budget");nav("To‘lovlar","payments");nav("Profil","profile");}
+  LinearLayout brand=new LinearLayout(this);brand.setGravity(Gravity.CENTER_VERTICAL);TextView mark=text("OYLIK+",15,ACCENT,true);brand.addView(mark,new LinearLayout.LayoutParams(0,-2,1));TextView mode=text("SINOV",10,MUTED,true);mode.setPadding(dp(9),dp(4),dp(9),dp(4));mode.setBackground(outlined(SURFACE,20));brand.addView(mode);add(header,brand,10);add(header,text(title,25,INK,true),0);root.addView(header);
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(20),dp(4),dp(20),dp(20));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  status=text("",14,INK,false);status.setPadding(dp(12),dp(10),dp(12),dp(10));status.setBackground(outlined(SURFACE,12));status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);status.setVisibility(View.GONE);status.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence t,int a,int c,int f){}public void onTextChanged(CharSequence t,int a,int b,int c){status.setVisibility(t.length()==0?View.GONE:View.VISIBLE);}public void afterTextChanged(android.text.Editable e){}});add(body,status,8);
+  if(signedIn){bar=new LinearLayout(this);bar.setPadding(dp(8),dp(6),dp(8),dp(6));bar.setBackgroundColor(SURFACE);View separator=new View(this);separator.setBackgroundColor(LINE);root.addView(separator,new LinearLayout.LayoutParams(-1,dp(1)));root.addView(bar);nav("Asosiy","home",R.drawable.ic_home);nav("Budjet","budget",R.drawable.ic_budget);nav("To‘lovlar","payments",R.drawable.ic_payments);nav("Profil","profile",R.drawable.ic_profile);}
+ root.requestFocus();root.requestApplyInsets();
  }
- private void nav(String label,String target){Button b=button(label,()->show(target),screen.equals(target));b.setTextSize(11);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1);p.setMargins(dp(2),0,dp(2),0);bar.addView(b,p);}
- private EditText field(String label,String value,int type){add(body,text(label,13,INK,true),3);EditText v=new EditText(this);v.setSingleLine(true);v.setTextSize(16);v.setTextColor(INK);v.setHintTextColor(MUTED);v.setBackground(shape(Color.WHITE,12));v.setPadding(dp(14),dp(10),dp(14),dp(10));v.setMinHeight(dp(48));v.setInputType(type);v.setContentDescription(label);v.setSaveEnabled(false);v.setText(value);add(body,v,12);return v;}
+ private void nav(String label,String target,int icon){boolean active=NativeStyle.tab(screen).equals(target);Button b=button(label,()->show(target),false);b.setTextSize(11);b.setGravity(Gravity.CENTER);b.setTypeface(null,active?Typeface.BOLD:Typeface.NORMAL);b.setTextColor(active?ACCENT:MUTED);b.setBackground(active?shape(dark?0xff203a33:0xffe0f2ea,14):shape(SURFACE,14));android.graphics.drawable.Drawable d=getDrawable(icon).mutate();d.setTint(active?ACCENT:MUTED);d.setBounds(0,0,dp(22),dp(22));b.setCompoundDrawables(null,d,null,null);b.setCompoundDrawablePadding(dp(3));b.setPadding(dp(2),dp(6),dp(2),dp(6));b.setSelected(active);b.setContentDescription(label);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(2),0,dp(2),0);bar.addView(b,p);}
+ private EditText field(String label,String value,int type){add(body,text(label,13,INK,true),3);EditText v=new EditText(this);v.setSingleLine(true);v.setTextSize(16);v.setTextColor(INK);v.setHintTextColor(MUTED);v.setBackground(outlined(SURFACE,12));v.setBackgroundTintList(null);v.setPadding(dp(14),dp(10),dp(14),dp(10));v.setMinHeight(dp(48));v.setInputType(type);v.setTextColor(INK);v.setHintTextColor(MUTED);v.setContentDescription(label);v.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);v.setSaveEnabled(false);v.setText(value);add(body,v,12);return v;}
  private static String value(EditText v){return v.getText().toString().trim();}
  private static JSONObject json(Object... kv)throws JSONException{JSONObject j=new JSONObject();for(int i=0;i<kv.length;i+=2)j.put((String)kv[i],kv[i+1]);return j;}
  private void hideKeyboard(){View v=getCurrentFocus();if(v!=null){((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(),0);v.clearFocus();}}
@@ -183,6 +189,12 @@ public final class MainActivity extends Activity {
  private String toMinor(String value,boolean zero){if(!value.matches("[0-9]{1,10}"))throw new IllegalArgumentException();long n=Long.parseLong(value);if(n>1000000000L||(!zero&&n==0))throw new IllegalArgumentException();return Long.toString(n*100);}
  private String minorMoney(String value){try{return new java.math.BigDecimal(new java.math.BigInteger(value),2).stripTrailingZeros().toPlainString()+" so‘m";}catch(Exception e){return "Ma’lumot yo‘q";}}
  private void answerLesson(String id,boolean answer){final JSONObject[] result={null};run(()->{result[0]=api.request("/api/protection",json("action","lesson","lessonId",id,"answer",answer));},()->{if(locked||!foreground){show("education");return;}status.setText(result[0].optBoolean("correct")?"To‘g‘ri. Natija saqlandi.":"Noto‘g‘ri. Darsni qayta o‘qing.");});}
+ private void section(String title){add(body,text(title,17,INK,true),8);}
+ private void metric(LinearLayout row,String label,String value){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(12),dp(10),dp(12),dp(10));c.setBackground(outlined(SURFACE,16));add(c,text(label,12,MUTED,false),5);add(c,text(value,17,INK,true),0);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),0,dp(3),0);row.addView(c,lp);}
+ private void routeGrid(String[] routes){
+  int columns=getResources().getConfiguration().screenWidthDp<340||getResources().getConfiguration().fontScale>1.2f?1:2;
+  for(int i=0;i<routes.length;i+=columns){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);for(int j=0;j<columns;j++){if(i+j>=routes.length){row.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));continue;}String route=routes[i+j];String title=route.equals("tools")?"Moliyaviy vositalar":route.equals("budget")?"Budjetni sozlash":screenTitle(route);Button b=button(title,()->show(route),false);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setMinHeight(dp(64));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(3),0,dp(3),0);row.addView(b,lp);}add(body,row,8);}
+ }
  private void toolsBack(){add(body,button("Vositalarga qaytish",()->show("tools"),false),0);}
  private void confirmAction(String title,Runnable action){new android.app.AlertDialog.Builder(this).setMessage(title).setNegativeButton("Bekor qilish",null).setPositiveButton("Tasdiqlash",(d,w)->{if(!locked&&foreground&&!busy)action.run();}).show();}
  private void financeAction(String action,String id,String route){run(()->{api.request("/api/finance",json("workspace",workspace,"action",action,"id",id));refresh();},()->show(route));}
@@ -191,7 +203,12 @@ public final class MainActivity extends Activity {
  private String money(long n){return String.format(Locale.US,"%,d",n).replace(',',' ')+" so‘m";}
  private void show(String target){if(workspace.isEmpty()||finance==null){showAuth(false);return;}if(locked||!foreground){resumeScreen=target;showGate();return;}screen=target;base(screenTitle(target),true);
   if(target.equals("home")){
-   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(20),dp(18),dp(20),dp(18));card.setBackground(shape(GREEN,22));add(card,text("Joriy balans",14,Color.WHITE,false),8);add(card,text(money(finance.optLong("balance")),32,Color.WHITE,true),8);JSONObject forecast=finance.optJSONObject("forecast");add(card,text(forecast==null?"Kunlik limit: reja kerak":"Kunlik limit: "+money(forecast.optLong("limit")),16,Color.WHITE,true),0);add(body,card,14);add(body,text("Moliyaviy muhit: "+("FAMILY".equals(workspaceType)?"Oilaviy":"Shaxsiy"),14,MUTED,true),8);add(body,button("Serverdan yangilash",()->run(this::refresh,()->show("home")),false),8);add(body,button("Budjetni sozlash",()->show("budget"),true),8);add(body,button("Tranzaksiyalar",()->show("ledger"),false),8);add(body,button("Moliyaviy vositalar",()->show("tools"),false),0);
+   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(20),dp(18),dp(20),dp(18));card.setBackground(shape(CARD,22));add(card,text("Joriy balans",14,Color.WHITE,false),8);add(card,text(money(finance.optLong("balance")),32,Color.WHITE,true),8);JSONObject forecast=finance.optJSONObject("forecast");add(card,text(forecast==null?"Kunlik limit: reja kerak":"Kunlik limit: "+money(forecast.optLong("limit")),16,Color.WHITE,true),0);add(body,card,12);
+   JSONObject profile=finance.optJSONObject("profile");LinearLayout metrics=new LinearLayout(this);metrics.setOrientation(LinearLayout.HORIZONTAL);
+   metric(metrics,"Zaxira",profile==null?"Reja kerak":money(profile.optLong("reserve")));metric(metrics,"Maoshgacha",forecast==null?"Reja kerak":forecast.optInt("days")+" kun");add(body,metrics,12);
+   add(body,text("Moliyaviy muhit: "+("FAMILY".equals(workspaceType)?"Oilaviy":"Shaxsiy"),13,MUTED,true),8);
+   routeGrid(new String[]{"budget","ledger","income","tools"});
+   add(body,button("Serverdan yangilash",()->run(this::refresh,()->show("home")),false),0);
   }else if(target.equals("budget")){
    JSONObject p=finance.optJSONObject("profile");int number=InputType.TYPE_CLASS_NUMBER;EditText opening=field("Boshlang‘ich balans",p==null?"0":p.optString("openingBalance"),number|InputType.TYPE_NUMBER_FLAG_SIGNED),reserve=field("Zaxira",p==null?"0":p.optString("reserve"),number),daily=field("Kunlik xarajat",p==null?"0":p.optString("dailySpend"),number),payday=field("Maosh sanasi (YYYY-MM-DD)",p==null?LocalDate.parse(finance.optString("today")).plusDays(12).toString():p.optString("payday"),InputType.TYPE_CLASS_TEXT);
    add(body,button("Rejani saqlash",()->{try{long o=Long.parseLong(value(opening)),r=Long.parseLong(value(reserve)),d=Long.parseLong(value(daily));String day=LocalDate.parse(value(payday)).toString();run(()->{api.request("/api/finance",json("workspace",workspace,"action","profile","openingBalance",o,"reserve",r,"dailySpend",d,"payday",day));refresh();},()->{show("home");status.setText("Reja serverga saqlandi.");});}catch(Exception ex){status.setText("Qiymatlarni tekshiring.");}},true),0);
@@ -201,7 +218,7 @@ public final class MainActivity extends Activity {
    JSONArray rows=finance.optJSONArray("entries");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row!=null)add(body,text(row.optString("name")+" · "+money(row.optLong("amount")),16,INK,false),12);}
   }else if(target.equals("tools")){
    add(body,text("Har bir vosita alohida ochiladi. Ma’lumotlar test serveridan olinadi.",14,MUTED,false),12);
-   for(String route:new String[]{"income","calendar","goals","forecast","analytics","simulator","assistant","family","debt","contribution","protection","help","education"})add(body,button(screenTitle(route),()->show(route),false),10);
+   section("Rejalashtirish");routeGrid(new String[]{"income","calendar","goals","simulator","debt"});section("Tahlil va prognoz");routeGrid(new String[]{"forecast","analytics","assistant"});section("Oila va himoya");routeGrid(new String[]{"family","contribution","protection","help","education"});
   }else if(target.equals("income")){
    EditText name=field("Daromad nomi","",InputType.TYPE_CLASS_TEXT),amount=field("Daromad summasi","",InputType.TYPE_CLASS_NUMBER);
    add(body,button("Daromadni saqlash",()->{try{String n=value(name);long v=Long.parseLong(value(amount));if(n.isEmpty()||n.length()>100||v<1||v>1000000000L)throw new IllegalArgumentException();run(()->{api.request("/api/finance",json("workspace",workspace,"action","entry","kind","INCOME","name",n,"category","Demo daromad","amount",v,"date",finance.getString("today")));refresh();},()->show("income"));}catch(Exception e){status.setText("Qiymatlarni tekshiring.");}},true),12);
@@ -341,7 +358,7 @@ public final class MainActivity extends Activity {
   }else if(target.equals("settings")){
    add(body,text("Interfeys tili: O‘zbekcha",16,INK,true),10);
    add(body,button("Til sozlamalari",()->status.setText("Hozir faqat o‘zbek tili mavjud."),false),8);
-   add(body,button("Tungi rejim",()->status.setText("Tungi rejim hali ulanmagan."),false),8);
+   add(body,button(dark?"Yorug‘ rejimga o‘tish":"Tungi rejimga o‘tish",()->{getPreferences(MODE_PRIVATE).edit().putBoolean("dark_mode",!dark).apply();palette();show("settings");},false),8);
    add(body,button("Bildirishnomalar",()->status.setText("Push xizmati ulanmagan."),false),8);
    add(body,button("Tariflar",()->status.setText("Sinov mahsuloti. Pullik tarif ulanmagan."),false),8);
    add(body,button("Akkauntni o‘chirish",()->status.setText("O‘chirish xizmati hali ulanmagan; ma’lumotlar o‘chirilmagan."),false),8);profileBack();

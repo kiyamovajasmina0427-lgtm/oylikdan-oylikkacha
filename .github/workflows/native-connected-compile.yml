@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compile:
-    if: github.head_ref == 'feature/g4-native-protection' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.head_ref == 'feature/g6-native-ui' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -29,6 +29,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Native route and palette checks (no emulator)
+        run: |
+          mkdir -p /tmp/native-style-check
+          javac -d /tmp/native-style-check mobile/connected-test/app/src/main/java/uz/oylikplus/connectedtest/NativeStyle.java scripts/NativeStyleCheck.java
+          java -cp /tmp/native-style-check uz.oylikplus.connectedtest.NativeStyleCheck
       - name: Compile separate debug-only native app
         run: |
           gradle --no-daemon -p mobile/connected-test assembleDebug
