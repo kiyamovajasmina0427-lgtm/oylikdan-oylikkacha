@@ -1,0 +1,40 @@
+name: I2 isolated container TLS and restore drill
+on:
+  pull_request:
+    branches: ['feature/package-e-product-rebuild']
+permissions:
+  contents: read
+concurrency:
+  group: i2-container-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  drill:
+    if: github.head_ref == 'feature/i1-integrated-release-candidate' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      OYLIK_CI_TLS_DRILL: '1'
+      RUNNER_ENVIRONMENT: github-hosted
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Isolated Docker, TLS and restore drill
+        run: |
+          set -euo pipefail
+          mkdir -p i2-evidence
+          git rev-parse HEAD > i2-evidence/SOURCE-COMMIT.txt
+          bash -n infra/hetzner/ci-container-drill.sh
+          bash infra/hetzner/ci-container-drill.sh | tee i2-evidence/DRILL.txt
+      - name: Upload redacted evidence (no DB dump, key, cookie or environment files)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: I2-disposable-container-drill
+          path: i2-evidence/
+          if-no-files-found: error
+          retention-days: 14
