@@ -29,6 +29,9 @@ public final class MainActivity extends Activity {
  private String workspace="",screen="login";
  private JSONObject finance;
  private String workspaceType="PERSONAL";
+ private String accountName="",accountEmail="";
+ private boolean demoCardAdded=false;
+ private final java.util.ArrayList<String> demoReceipts=new java.util.ArrayList<>();
  private boolean busy=false;
  private final SessionPin pin=new SessionPin();
  private boolean foreground=false,locked=true,biometricEnabled=false;
@@ -36,7 +39,7 @@ public final class MainActivity extends Activity {
  private String resumeScreen="home";
  private boolean demoIdentityReviewed=false,demoPhoneReviewed=false;
  interface Work { void run() throws Exception; }
- @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().setDecorFitsSystemWindows(false);getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);getWindow().getInsetsController().setSystemBarsAppearance(WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);pin.clear();showAuth(false);}
+ @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().setDecorFitsSystemWindows(false);getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);getWindow().getInsetsController().setSystemBarsAppearance(WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);pin.clear();showWelcome();}
  @Override protected void onResume(){super.onResume();foreground=true;if(!workspace.isEmpty()&&finance!=null&&locked)showGate();}
  @Override protected void onStop(){foreground=false;locked=true;cancelBiometric();if(!workspace.isEmpty()&&finance!=null){resumeScreen=screen.equals("lock")||screen.equals("pin-setup")?resumeScreen:screen;showGate();}super.onStop();}
  private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -53,7 +56,7 @@ public final class MainActivity extends Activity {
   add(header,text("OYLIK+  /  CONNECTED TEST",11,GREEN,true),6);add(header,text(title,26,INK,true),0);root.addView(header);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(20),dp(4),dp(20),dp(20));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   status=text("",14,MUTED,false);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(body,status,8);
-  if(signedIn){bar=new LinearLayout(this);bar.setPadding(dp(8),dp(6),dp(8),dp(6));bar.setBackgroundColor(Color.WHITE);root.addView(bar);nav("Asosiy","home");nav("Budjet","budget");nav("Tranzaksiyalar","ledger");nav("Profil","profile");}
+  if(signedIn){bar=new LinearLayout(this);bar.setPadding(dp(8),dp(6),dp(8),dp(6));bar.setBackgroundColor(Color.WHITE);root.addView(bar);nav("Asosiy","home");nav("Budjet","budget");nav("To‘lovlar","payments");nav("Profil","profile");}
  }
  private void nav(String label,String target){Button b=button(label,()->show(target),screen.equals(target));b.setTextSize(11);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1);p.setMargins(dp(2),0,dp(2),0);bar.addView(b,p);}
  private EditText field(String label,String value,int type){add(body,text(label,13,INK,true),3);EditText v=new EditText(this);v.setSingleLine(true);v.setTextSize(16);v.setTextColor(INK);v.setHintTextColor(MUTED);v.setBackground(shape(Color.WHITE,12));v.setPadding(dp(14),dp(10),dp(14),dp(10));v.setMinHeight(dp(48));v.setInputType(type);v.setContentDescription(label);v.setSaveEnabled(false);v.setText(value);add(body,v,12);return v;}
@@ -92,7 +95,7 @@ public final class MainActivity extends Activity {
  }
  private void showAuth(boolean register){
   if(register&&(!demoIdentityReviewed||!demoPhoneReviewed)){showIdentityOptions();return;}
-  if(!register){demoIdentityReviewed=false;demoPhoneReviewed=false;pin.clear();locked=true;biometricEnabled=false;cancelBiometric();}screen=register?"register":"login";base(register?"Ro‘yxatdan o‘tish":"Tizimga kirish",false);
+  if(!register){demoIdentityReviewed=false;demoPhoneReviewed=false;pin.clear();locked=true;biometricEnabled=false;cancelBiometric();accountName="";accountEmail="";demoCardAdded=false;demoReceipts.clear();}screen=register?"register":"login";base(register?"Ro‘yxatdan o‘tish":"Tizimga kirish",false);
   add(body,text("Sinov serveri • faqat @example.test akkauntlari. Haqiqiy shaxsiy ma’lumot kiritmang.",14,MUTED,false),16);
   if(register)add(body,text("4 / 4  ·  Test akkaunti. Shaxs va telefon haqiqiy tasdiqlanmagan.",14,GREEN,true),12);
   EditText name=register?field("Ism","Demo Sinov",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_WORDS):null;
@@ -103,11 +106,30 @@ public final class MainActivity extends Activity {
    String mail=value(email).toLowerCase(Locale.ROOT),pw=pass.getText().toString(),nm=name==null?"":value(name);
    if(!mail.matches("^[a-z0-9][a-z0-9._+-]{0,63}@example\\.test$")||pw.length()<15||pw.length()>64||(register&&(!nm.equals("Demo Sinov")||!pw.equals(again.getText().toString())))){status.setText("Test email va 15–64 belgili mos parol kiriting.");return;}
    pass.setText("");if(again!=null)again.setText("");
-   run(()->{api.clear();try{JSONObject r=api.request(register?"/api/auth/sign-up/email":"/api/auth/sign-in/email",register?json("name",nm,"email",mail,"password",pw):json("email",mail,"password",pw));if(r.optBoolean("twoFactorRedirect"))throw new Api.Failure(403);JSONObject session=api.request("/api/auth/get-session",null);if(!mail.equalsIgnoreCase(session.getJSONObject("user").getString("email")))throw new Api.Failure(401);workspace=api.request("/api/workspaces",json("type","PERSONAL")).getString("id");workspaceType="PERSONAL";refresh();}catch(Exception e){workspace="";finance=null;api.clear();throw e;}},()->{demoIdentityReviewed=false;demoPhoneReviewed=false;locked=true;resumeScreen="home";showGate();});
+   run(()->{api.clear();try{JSONObject r=api.request(register?"/api/auth/sign-up/email":"/api/auth/sign-in/email",register?json("name",nm,"email",mail,"password",pw):json("email",mail,"password",pw));if(r.optBoolean("twoFactorRedirect"))throw new Api.Failure(403);JSONObject session=api.request("/api/auth/get-session",null);if(!mail.equalsIgnoreCase(session.getJSONObject("user").getString("email")))throw new Api.Failure(401);workspace=api.request("/api/workspaces",json("type","PERSONAL")).getString("id");workspaceType="PERSONAL";refresh();accountEmail=mail;accountName=session.getJSONObject("user").optString("name","Demo");}catch(Exception e){workspace="";finance=null;api.clear();throw e;}},()->{demoIdentityReviewed=false;demoPhoneReviewed=false;locked=true;resumeScreen="home";showGate();});
   },true),10);
-  add(body,button(register?"Kirish sahifasi":"Ro‘yxatdan o‘tish",()->{if(register)showAuth(false);else showIdentityOptions();},false),0);
+  add(body,button(register?"Kirish sahifasi":"Ro‘yxatdan o‘tish",()->{if(register)showAuth(false);else showIdentityOptions();},false),8);
+  if(!register){add(body,button("Parolni unutdingizmi?",this::showRecovery,false),8);add(body,button("Xush kelibsiz sahifasi",this::showWelcome,false),0);}
+
  }
 
+ private void showWelcome(){
+  screen="welcome";base("Moliyangiz nazoratda",false);
+  add(body,text("Maoshdan maoshgacha reja, kunlik limit va moliyaviy xavfsizlik.",24,INK,true),16);
+  add(body,text("Hakaton sinovi. Faqat sun’iy ma’lumotlardan foydalaning. Haqiqiy bank yoki identifikatsiya xizmatlari ulanmagan.",14,MUTED,false),16);
+  add(body,button("Kirish",()->showAuth(false),true),10);
+  add(body,button("Ro‘yxatdan o‘tish",this::showIdentityOptions,false),0);
+ }
+ private void showRecovery(){
+  screen="recovery";base("Parolni tiklash",false);
+  add(body,text("Parolni tiklash provayderi ulanmagan. Bu faqat interfeys; akkaunt paroli o‘zgarmaydi.",14,MUTED,false),12);
+  EditText email=field("Test email","demo@example.test",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+  add(body,button("Tiklash kodini yuborish",()->{if(!value(email).matches("^[a-z0-9._+-]+@example\\.test$")){status.setText("Faqat test email kiriting.");return;}status.setText("Xizmat ulanmagan. Kod yuborilmadi.");},false),12);
+  EditText code=field("Tasdiqlash kodi","000000",InputType.TYPE_CLASS_NUMBER);
+  code.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(6)});
+  add(body,button("Kodni tasdiqlash",()->{if(!"000000".equals(value(code))){status.setText("Demo kod: 000000");return;}status.setText("Demo bosqich. Haqiqiy tasdiqlash yoki parolni almashtirish bajarilmadi.");},true),12);
+  add(body,button("Kirishga qaytish",()->showAuth(false),false),0);
+ }
  private void cancelBiometric(){if(biometricSignal!=null){CancellationSignal old=biometricSignal;biometricSignal=null;old.cancel();}}
  private boolean strongBiometrics(){BiometricManager manager=getSystemService(BiometricManager.class);return manager!=null&&manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)==BiometricManager.BIOMETRIC_SUCCESS;}
  private void showGate(){
@@ -155,7 +177,9 @@ public final class MainActivity extends Activity {
   showAuth(false);run(()->{try{api.request("/api/auth/sign-out",json());}catch(Exception ignored){}finally{api.clear();}},()->{showAuth(false);status.setText("Lokal sessiya yopildi.");});
  }
 
- private String screenTitle(String target){switch(target){case "home":return "Moliyaviy nazorat";case "budget":return "Budjet rejasi";case "ledger":return "Tranzaksiyalar";case "tools":return "Vositalar";case "income":return "Daromadlar";case "calendar":return "Moliyaviy kalendar";case "goals":return "Jamg‘arma maqsadlari";case "forecast":return "Maoshgacha prognoz";case "analytics":return "Moliyaviy statistika";case "simulator":return "Xarid simulyatori";case "assistant":return "Moliyaviy yordamchi";case "family":return "Oilaviy moliya";default:return "Profil";}}
+ private String screenTitle(String target){switch(target){case "home":return "Moliyaviy nazorat";case "budget":return "Budjet rejasi";case "ledger":return "Tranzaksiyalar";case "tools":return "Vositalar";case "income":return "Daromadlar";case "calendar":return "Moliyaviy kalendar";case "goals":return "Jamg‘arma maqsadlari";case "forecast":return "Maoshgacha prognoz";case "analytics":return "Moliyaviy statistika";case "simulator":return "Xarid simulyatori";case "assistant":return "Moliyaviy yordamchi";case "family":return "Oilaviy moliya";case "payments":return "To‘lovlar";case "cards":return "Bank kartalari";case "card-add":return "Demo karta qo‘shish";case "transfer":return "Smart Transfer";case "service-pay":return "Smart Pay";case "payment-history":return "To‘lovlar tarixi";case "identity-profile":return "Shaxsiy ma’lumotlar";case "security-center":return "Xavfsizlik markazi";case "pin-change":return "PIN kodni o‘zgartirish";case "support":return "Texnik yordam";case "settings":return "Sozlamalar";case "privacy":return "Sinov maxfiyligi";case "terms":return "Sinov shartlari";default:return "Profil";}}
+ private boolean validNewPin(String v,String confirm){return v.matches("[0-9]{6}")&&v.equals(confirm)&&!v.matches("(.)\\\\1{5}")&&!v.equals("123456")&&!v.equals("654321");}
+ private void profileBack(){add(body,button("Profilga qaytish",()->show("profile"),false),0);}
  private void toolsBack(){add(body,button("Vositalarga qaytish",()->show("tools"),false),0);}
  private void confirmAction(String title,Runnable action){new android.app.AlertDialog.Builder(this).setMessage(title).setNegativeButton("Bekor qilish",null).setPositiveButton("Tasdiqlash",(d,w)->{if(!locked&&foreground&&!busy)action.run();}).show();}
  private void financeAction(String action,String id,String route){run(()->{api.request("/api/finance",json("workspace",workspace,"action",action,"id",id));refresh();},()->show(route));}
@@ -164,7 +188,7 @@ public final class MainActivity extends Activity {
  private String money(long n){return String.format(Locale.US,"%,d",n).replace(',',' ')+" so‘m";}
  private void show(String target){if(workspace.isEmpty()||finance==null){showAuth(false);return;}if(locked||!foreground){resumeScreen=target;showGate();return;}screen=target;base(screenTitle(target),true);
   if(target.equals("home")){
-   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(20),dp(18),dp(20),dp(18));card.setBackground(shape(GREEN,22));add(card,text("Joriy balans",14,Color.WHITE,false),8);add(card,text(money(finance.optLong("balance")),32,Color.WHITE,true),8);JSONObject forecast=finance.optJSONObject("forecast");add(card,text(forecast==null?"Kunlik limit: reja kerak":"Kunlik limit: "+money(forecast.optLong("limit")),16,Color.WHITE,true),0);add(body,card,14);add(body,text("Moliyaviy muhit: "+("FAMILY".equals(workspaceType)?"Oilaviy":"Shaxsiy"),14,MUTED,true),8);add(body,button("Serverdan yangilash",()->run(this::refresh,()->show("home")),false),8);add(body,button("Budjetni sozlash",()->show("budget"),true),8);add(body,button("Xarajat kiritish",()->show("ledger"),false),8);add(body,button("Moliyaviy vositalar",()->show("tools"),false),0);
+   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(20),dp(18),dp(20),dp(18));card.setBackground(shape(GREEN,22));add(card,text("Joriy balans",14,Color.WHITE,false),8);add(card,text(money(finance.optLong("balance")),32,Color.WHITE,true),8);JSONObject forecast=finance.optJSONObject("forecast");add(card,text(forecast==null?"Kunlik limit: reja kerak":"Kunlik limit: "+money(forecast.optLong("limit")),16,Color.WHITE,true),0);add(body,card,14);add(body,text("Moliyaviy muhit: "+("FAMILY".equals(workspaceType)?"Oilaviy":"Shaxsiy"),14,MUTED,true),8);add(body,button("Serverdan yangilash",()->run(this::refresh,()->show("home")),false),8);add(body,button("Budjetni sozlash",()->show("budget"),true),8);add(body,button("Tranzaksiyalar",()->show("ledger"),false),8);add(body,button("Moliyaviy vositalar",()->show("tools"),false),0);
   }else if(target.equals("budget")){
    JSONObject p=finance.optJSONObject("profile");int number=InputType.TYPE_CLASS_NUMBER;EditText opening=field("Boshlang‘ich balans",p==null?"0":p.optString("openingBalance"),number|InputType.TYPE_NUMBER_FLAG_SIGNED),reserve=field("Zaxira",p==null?"0":p.optString("reserve"),number),daily=field("Kunlik xarajat",p==null?"0":p.optString("dailySpend"),number),payday=field("Maosh sanasi (YYYY-MM-DD)",p==null?LocalDate.parse(finance.optString("today")).plusDays(12).toString():p.optString("payday"),InputType.TYPE_CLASS_TEXT);
    add(body,button("Rejani saqlash",()->{try{long o=Long.parseLong(value(opening)),r=Long.parseLong(value(reserve)),d=Long.parseLong(value(daily));String day=LocalDate.parse(value(payday)).toString();run(()->{api.request("/api/finance",json("workspace",workspace,"action","profile","openingBalance",o,"reserve",r,"dailySpend",d,"payday",day));refresh();},()->{show("home");status.setText("Reja serverga saqlandi.");});}catch(Exception ex){status.setText("Qiymatlarni tekshiring.");}},true),0);
@@ -233,13 +257,74 @@ public final class MainActivity extends Activity {
    add(body,button("Oilaviy budjet yaratish / ochish",()->switchWorkspace("FAMILY"),true),12);
    if("FAMILY".equals(workspaceType)){JSONArray rows=finance.optJSONArray("members");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject member=rows.optJSONObject(i);if(member!=null){JSONObject user=member.optJSONObject("user");add(body,text((user==null?"A’zo":user.optString("name"))+" · "+member.optString("role"),15,INK,false),8);}}}
    toolsBack();
+  }else if(target.equals("payments")){
+   add(body,text("DEMO • Pul o‘tkazilmaydi. Bank va to‘lov provayderi ulanmagan.",15,MUTED,true),12);
+   for(String route:new String[]{"cards","transfer","service-pay","payment-history"})add(body,button(screenTitle(route),()->show(route),false),10);
+  }else if(target.equals("cards")){
+   add(body,text(demoCardAdded?"DEMO UZCARD •••• 0000":"Demo karta hali qo‘shilmagan",22,INK,true),12);
+   add(body,text("Haqiqiy karta rekvizitlari olinmaydi.",14,MUTED,false),12);
+   add(body,button("Karta qo‘shish",()->show("card-add"),true),10);
+   if(demoCardAdded)add(body,button("Demo kartani olib tashlash",()->{demoCardAdded=false;show("cards");},false),10);
+   add(body,button("To‘lovlarga qaytish",()->show("payments"),false),0);
+  }else if(target.equals("card-add")){
+   add(body,text("Sun’iy karta namunasini tanlang. Karta raqami, amal qilish muddati yoki CVV yuborilmaydi.",14,MUTED,false),12);
+   add(body,text("UZCARD •••• 0000   /   DEMO",20,GREEN,true),16);
+   add(body,button("Demo kartani qo‘shish",()->{demoCardAdded=true;show("cards");},true),10);
+   add(body,button("Haqiqiy kartani ulash",()->status.setText("Bank provayderi ulanmagan."),false),10);
+   add(body,button("Ortga",()->show("cards"),false),0);
+  }else if(target.equals("transfer")||target.equals("service-pay")){
+   boolean transfer=target.equals("transfer");
+   add(body,text("Faqat simulyatsiya. Hech qanday to‘lov yoki bank so‘rovi yuborilmaydi.",14,MUTED,false),12);
+   add(body,text("Qabul qiluvchi: "+(transfer?"DEMO karta •••• 1111":"DEMO kommunal xizmat"),18,INK,true),12);
+   EditText amount=field("Demo summa","10000",InputType.TYPE_CLASS_NUMBER);
+   add(body,button("Demo operatsiyani ko‘rish",()->{try{long v=Long.parseLong(value(amount));if(v<1||v>1000000000L)throw new IllegalArgumentException();if(!demoCardAdded){status.setText("Avval demo karta qo‘shing.");return;}confirmAction("Faqat demo: "+money(v)+". Haqiqiy pul yechilmaydi.",()->{if(demoReceipts.size()>=100)demoReceipts.remove(0);demoReceipts.add((transfer?"Smart Transfer":"Smart Pay")+" · "+money(v)+" · SIMULYATSIYA");show("payment-history");});}catch(Exception e){status.setText("Demo summani tekshiring.");}},true),12);
+   add(body,button("To‘lovlarga qaytish",()->show("payments"),false),0);
+  }else if(target.equals("payment-history")){
+   add(body,text("Faqat ushbu test sessiyasidagi simulyatsiyalar. Bank operatsiyalari emas.",14,MUTED,false),12);
+   if(demoReceipts.isEmpty())add(body,text("Demo tarix bo‘sh",16,MUTED,false),12);
+   for(int i=demoReceipts.size()-1;i>=0;i--)add(body,text(demoReceipts.get(i),15,INK,false),10);
+   add(body,button("To‘lovlarga qaytish",()->show("payments"),false),0);
+  }else if(target.equals("identity-profile")){
+   getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+   add(body,text("Test akkaunt: "+accountName,18,INK,true),8);
+   add(body,text(accountEmail,15,INK,false),12);
+   add(body,text("OneID: ulanmagan · MyID: ulanmagan · SMS: tasdiqlanmagan",14,MUTED,false),12);
+   add(body,text("Pasport / JSHSHIR / telefon: haqiqiy ma’lumotlar saqlanmagan.",14,MUTED,false),12);
+   add(body,button("OneID orqali tasdiqlash",()->status.setText("OneID ulanmagan."),false),8);
+   add(body,button("MyID orqali tasdiqlash",()->status.setText("MyID ulanmagan."),false),8);profileBack();
+  }else if(target.equals("security-center")){
+   getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+   add(body,text("PIN: "+(pin.ready()?"O‘rnatilgan":"O‘rnatilmagan"),16,INK,true),10);
+   add(body,text("Biometrika: "+(biometricEnabled?"Yoqilgan":"O‘chirilgan"),16,INK,true),10);
+   add(body,button("PIN kodni o‘zgartirish",()->show("pin-change"),false),8);
+   add(body,button("Biometrik kirishni sozlash",()->{if(strongBiometrics())promptBiometric(true);else status.setText("Qurilmada kuchli biometrika mavjud emas yoki sozlanmagan.");},false),8);
+   add(body,button("Biometrik kirishni o‘chirish",()->{biometricEnabled=false;show("security-center");},false),8);
+   add(body,button("Ilovani qulflash",()->{resumeScreen="home";locked=true;showGate();},true),8);
+   add(body,text("Faol qurilmalar: faqat joriy test sessiyasi. Masofaviy qurilmalarni boshqarish ulanmagan.",14,MUTED,false),12);
+   profileBack();
+  }else if(target.equals("pin-change")){
+   getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+   EditText old=pinField("Amaldagi PIN"),first=pinField("Yangi PIN"),again=pinField("PIN kodni takrorlang");
+   add(body,button("PIN kodni yangilash",()->{String previous=value(old),next=value(first),confirm=value(again);old.setText("");first.setText("");again.setText("");if(!validNewPin(next,confirm)||next.equals(previous)){status.setText("Yangi mos va murakkabroq PIN kiriting.");return;}try{if(!pin.verify(previous)){if(pin.exhausted())signOut();else status.setText("Amaldagi PIN noto‘g‘ri. Qolgan urinishlar: "+pin.remaining());return;}pin.enroll(next);biometricEnabled=false;show("security-center");status.setText("PIN yangilandi. Biometrikani qayta yoqing.");}catch(Exception e){signOut();}},true),12);profileBack();
+  }else if(target.equals("settings")){
+   add(body,text("Interfeys tili: O‘zbekcha",16,INK,true),10);
+   add(body,button("Til sozlamalari",()->status.setText("Hozir faqat o‘zbek tili mavjud."),false),8);
+   add(body,button("Tungi rejim",()->status.setText("Tungi rejim hali ulanmagan."),false),8);
+   add(body,button("Bildirishnomalar",()->status.setText("Push xizmati ulanmagan."),false),8);
+   add(body,button("Tariflar",()->status.setText("Sinov mahsuloti. Pullik tarif ulanmagan."),false),8);
+   add(body,button("Akkauntni o‘chirish",()->status.setText("O‘chirish xizmati hali ulanmagan; ma’lumotlar o‘chirilmagan."),false),8);profileBack();
+  }else if(target.equals("support")){
+   add(body,text("Sinovda yuzaga kelgan muammo haqida ma’lumot: ekran nomi, amallar va xato. Parol, PIN, karta yoki pasport ma’lumotlarini bermang.",14,MUTED,false),12);
+   add(body,button("Yordamga murojaat",()->status.setText("Yordam kanali hali ulanmagan. Xabar yuborilmadi."),false),12);profileBack();
+  }else if(target.equals("privacy")||target.equals("terms")){
+   add(body,text("VAQTINCHALIK SINOV ESLATMASI",14,GREEN,true),12);
+   add(body,text(target.equals("privacy")?"Faqat sun’iy akkaunt va moliyaviy qaydlar. Haqiqiy shaxsiy, bank yoki biometrik ma’lumot kiritmang. Yakuniy maxfiylik siyosati emas.":"Moliyaviy rejalashtirish va simulyatsiya. Haqiqiy pul, kredit yoki bank operatsiyasi bajarilmaydi. Yakuniy ommaviy oferta emas.",16,INK,false),12);profileBack();
   }else{
    add(body,text("Serverdagi test sessiyasi. Parol va sessiya diskda saqlanmaydi.",14,MUTED,false),16);
-   add(body,button("Biometrik kirishni sozlash",()->{if(strongBiometrics()){promptBiometric(true);}else status.setText("Qurilmada kuchli biometrika mavjud emas yoki sozlanmagan.");},false),10);
-   add(body,button("Biometrik kirishni o‘chirish",()->{biometricEnabled=false;status.setText("Biometrik kirish o‘chirildi.");},false),10);
+   for(String route:new String[]{"identity-profile","security-center","settings","support","privacy","terms"})add(body,button(screenTitle(route),()->show(route),false),8);
    add(body,button("Chiqish",this::signOut,true),0);
   }
  }
- @Override public void onBackPressed(){if(busy)return;if(locked&&!workspace.isEmpty()){if(screen.equals("pin-setup")||screen.equals("lock"))signOut();return;}if(!workspace.isEmpty()&&java.util.Arrays.asList("income","calendar","goals","forecast","analytics","simulator","assistant","family").contains(screen))show("tools");else if(!workspace.isEmpty()&&!screen.equals("home"))show("home");else if(screen.equals("register"))showPhone();else if(screen.equals("phone"))showPassport();else if(screen.equals("passport"))showIdentityOptions();else if(screen.equals("identity"))showAuth(false);else super.onBackPressed();}
+ @Override public void onBackPressed(){if(busy)return;if(locked&&!workspace.isEmpty()){if(screen.equals("pin-setup")||screen.equals("lock"))signOut();return;}if(!workspace.isEmpty()&&java.util.Arrays.asList("income","calendar","goals","forecast","analytics","simulator","assistant","family").contains(screen))show("tools");else if(!workspace.isEmpty()&&java.util.Arrays.asList("cards","transfer","service-pay","payment-history").contains(screen))show("payments");else if(!workspace.isEmpty()&&screen.equals("card-add"))show("cards");else if(!workspace.isEmpty()&&java.util.Arrays.asList("identity-profile","security-center","pin-change","settings","support","privacy","terms").contains(screen))show("profile");else if(!workspace.isEmpty()&&!screen.equals("home"))show("home");else if(screen.equals("register"))showPhone();else if(screen.equals("phone"))showPassport();else if(screen.equals("passport"))showIdentityOptions();else if(screen.equals("identity")||screen.equals("recovery"))showAuth(false);else if(screen.equals("login"))showWelcome();else super.onBackPressed();}
  @Override protected void onDestroy(){cancelBiometric();pin.clear();super.onDestroy();worker.shutdownNow();}
 }
