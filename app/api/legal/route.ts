@@ -1,3 +1,4 @@
+import {readBoundedJson} from '../../../shared/security/request-body.mjs';
 import {allowAccountRequest,requiresPreviewAcceptance} from '../../../shared/environment.mjs';
 import {checkedSession,originOK,fail,domainRate} from '../../../lib/guard';
 import {previewPolicy,matchesPolicy,acceptedPreviewPolicy} from '../../../lib/preview-legal';
@@ -10,7 +11,7 @@ export async function GET(req:Request){const s=await eligible(req);if(!s)return 
 export async function POST(req:Request){
  const s=await eligible(req);if(!s)return fail('Unauthorized',401);if(!originOK(req))return fail('Forbidden',403);
  if(!await domainRate(s.user.id,'preview-policy-write',15))return fail('Rate limited',429);
- const b=await req.json().catch(()=>null);if(!matchesPolicy(b))return fail('Current terms acceptance and privacy acknowledgment required',409);
+ const parsed=await readBoundedJson(req);if(!parsed.ok)return fail('Invalid request body',parsed.status);const b=parsed.body;if(!matchesPolicy(b))return fail('Current terms acceptance and privacy acknowledgment required',409);
  const row=await prisma.previewAcceptance.upsert({where:{userId_version:{userId:s.user.id,version:previewPolicy.version}},create:{userId:s.user.id,...previewPolicy},update:{}});
  if(row.termsHash!==previewPolicy.termsHash||row.privacyHash!==previewPolicy.privacyHash)return fail('Policy version conflict',409);
  return reply({accepted:true,version:row.version,acceptedAt:row.acceptedAt});

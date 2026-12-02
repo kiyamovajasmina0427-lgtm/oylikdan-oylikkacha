@@ -1,3 +1,4 @@
+import {readBoundedJson} from '../../../../shared/security/request-body.mjs';
 import {auth} from '../../../../lib/auth';
 import {toNextJsHandler} from 'better-auth/next-js';
 import {allowAccountAuth,isHostedPreview,isHostedDeviceTest,syntheticPreviewEmail} from '../../../../shared/environment.mjs';
@@ -11,7 +12,9 @@ export async function POST(req:Request){
  const preview=isHostedPreview(process.env)||isHostedDeviceTest(process.env);
  if(preview&&req.headers.get('origin')!==process.env.BETTER_AUTH_URL)return denied();
  const path=new URL(req.url).pathname;
- const body=await req.clone().json().catch(()=>null);
+ const parsed=await readBoundedJson(req);if(!parsed.ok)return Response.json({error:'Invalid request body'},{status:parsed.status,headers:{'Cache-Control':'no-store'}});const body=parsed.body;
+ const headers=new Headers(req.headers);headers.delete('content-length');headers.delete('transfer-encoding');
+ const validated=new Request(req.url,{method:'POST',headers,body:JSON.stringify(body)});
  const deniedRate=()=>Response.json({error:'Too many test requests'},{status:429,headers:{'Cache-Control':'no-store','Retry-After':'60'}});
  if(!(await consumeRate('auth-global','test',120)))return deniedRate();
  if(path.endsWith('/sign-in/email')&&typeof body?.email==='string'&&!(await consumeRate('signin',body.email.trim().toLowerCase().slice(0,254),5)))return deniedRate();
@@ -23,8 +26,8 @@ export async function POST(req:Request){
   if(!/^[a-f0-9]{64}$/.test(supplied)||!timingSafeEqual(Buffer.from(supplied),Buffer.from(expected)))return denied();
  }
  if(path.endsWith('/sign-up/email')){
-  const b=await req.clone().json().catch(()=>null);
+  const b=body;
   if(typeof b?.email!=='string'||!b.email.toLowerCase().endsWith('@example.test'))return Response.json({error:'Only synthetic test accounts permitted'},{status:400,headers:{'Cache-Control':'no-store'}});
  }
- return handlers.POST(req)
+ return handlers.POST(validated)
 }
