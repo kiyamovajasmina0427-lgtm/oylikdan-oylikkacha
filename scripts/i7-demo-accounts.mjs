@@ -28,6 +28,7 @@ async function create(role,name){
 }
 const personal=await create('personal','Fintak Shaxsiy'),student=await create('student','Fintak Talaba'),owner=await create('family-owner','Fintak Oila egasi'),member=await create('family-member','Fintak Oila a’zosi');
 await request('security',{action:'simulateIdentity',role:'STUDENT',provider:'ONEID'},student,201);
+await request('security',{action:'simulateIdentity',role:'SUPPORTER',provider:'MYID'},owner,201);
 const workspace=async(type,cookie)=>(await request('workspaces',{type},cookie)).data.id;
 const p=await workspace('PERSONAL',personal),s=await workspace('PERSONAL',student),f=await workspace('FAMILY',owner);
 const today=tashkentDate(),payday=addDays(today,12);
@@ -53,5 +54,18 @@ assert.equal(family.data.role,'MEMBER');
 await request('finance',{workspace:f,action:'profile',openingBalance:1,reserve:0,dailySpend:0,payday},member,403);
 const sd=await request('finance?workspace='+s,undefined,student);
 assert.equal(sd.data.balance,1700000);
+const studentId=(await request('security',undefined,student)).data.userId,ownerId=(await request('security',undefined,owner)).data.userId;
+const sharedPath='protection?subject='+encodeURIComponent(studentId)+'&scope=finance.summary.read';
+const g=(await request('security',{action:'requestConsent',recipientId:ownerId,scope:'finance.summary.read'},student,201)).data;
+await request(sharedPath,undefined,owner,404);
+await request('security',{action:'acceptConsent',id:g.id},owner);
+const summary=(await request(sharedPath,undefined,owner)).data.data;
+assert.equal(summary.balanceMinor,'170000000');assert.ok(summary.dailyLimitMinor);
+await request(sharedPath,undefined,member,404);
+await request('security',{action:'revokeConsent',id:g.id},student);
+await request(sharedPath,undefined,owner,404);
+// Leave a fresh pending demo request for the human operator; no active grant remains.
+await request('security',{action:'requestConsent',recipientId:ownerId,scope:'student.risk.read'},student,201);
+console.log('PASS legacy student summary, explicit scoped consent and revocation');
 console.log('PASS four synthetic logins, student fixture, family membership and data isolation');
 if(process.argv[2]==='--show-credentials')console.table(credentials);

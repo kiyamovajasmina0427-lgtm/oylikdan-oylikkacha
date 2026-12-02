@@ -1,3 +1,4 @@
+import {readBoundedJson} from '../../../shared/security/request-body.mjs';
 import {session,originOK,domainRate,fail} from '../../../lib/guard';
 import {readSmartFinance,writeSmartFinance,FinanceError} from '../../../lib/smart-finance';
 export const dynamic='force-dynamic';
@@ -15,7 +16,7 @@ export async function POST(req:Request){
  const s=await session(req);if(!s)return fail('Unauthorized',401);
  if(!originOK(req))return fail('Forbidden',403);
  if(!await domainRate(s.user.id,'v2-write',40))return fail('Rate limited',429);
- const b=await req.json().catch(()=>null);
+ const parsed=await readBoundedJson(req);if(!parsed.ok)return fail('Invalid request body',parsed.status);const b=parsed.body;
  if(!b||typeof b!=='object'||Array.isArray(b)||!validId(b.workspace))return fail('Invalid request',400);
  try{return reply(await writeSmartFinance({userId:s.user.id,workspaceId:b.workspace},b))}catch(e){return error(e)}
 }

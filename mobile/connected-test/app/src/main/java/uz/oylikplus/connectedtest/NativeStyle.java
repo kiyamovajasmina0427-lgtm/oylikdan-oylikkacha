@@ -12,7 +12,7 @@ final class NativeStyle {
  switch(screen){
  case "payments":case "cards":case "card-add":case "transfer":case "service-pay":case "payment-history":return "payments";
  case "profile":case "identity-profile":case "security-center":case "pin-change":case "settings":case "support":case "privacy":case "terms":return "profile";
- case "budget":case "ledger":case "income":case "calendar":case "goals":case "forecast":case "analytics":case "simulator":case "assistant":case "family":case "debt":case "contribution":case "protection":case "help":case "education":case "tools":return "budget";
+ case "budget":case "ledger":case "income":case "calendar":case "goals":case "forecast":case "analytics":case "simulator":case "assistant":case "family":case "debt":case "contribution":case "protection":case "student-consent":case "help":case "education":case "tools":return "budget";
  default:return "home";
  }
  }

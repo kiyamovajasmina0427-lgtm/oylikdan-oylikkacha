@@ -2,7 +2,7 @@ import {Prisma,DemoPayment} from '@prisma/client';
 import {signDemoEvent,verifyDemoEvent} from '../providers/demo-webhook.mjs';
 import {createHash,createHmac} from 'node:crypto';
 import {prisma} from './db';
-import {parseMinor,checkedMinor} from '../shared/money.mjs';
+import {parseMinor,checkedMinor,legacySomToMinor} from '../shared/money.mjs';
 import {forecastMinor,type ForecastInput} from '../shared/finance/forecast.mjs';
 import {tashkentDate} from '../shared/dates.mjs';
 import {canRequestConsent,activeConsent} from '../shared/security/consent.mjs';
@@ -50,7 +50,20 @@ async function budget(tx:Tx,userId:string,workspaceId:string|null):Promise<Forec
  tx.financePosting.aggregate({where:{account:{workspaceId,kind:'WALLET'},journal:{sealed:true}},_sum:{amountMinor:true}})
  ]);
  if(plans.length>1000)reject(409,'Plan limit');
- return cycle?{today:tashkentDate(),payday:cycle.payday,reserveMinor:str(cycle.reserveMinor),dailySpendMinor:str(cycle.dailySpendMinor),balanceMinor:str(sum._sum.amountMinor??0n),flows:plans.map(x=>({date:x.date,kind:x.kind,amountMinor:str(x.amountMinor)}))}:null;
+ if(cycle)return {today:tashkentDate(),payday:cycle.payday,reserveMinor:str(cycle.reserveMinor),dailySpendMinor:str(cycle.dailySpendMinor),balanceMinor:str(sum._sum.amountMinor??0n),flows:plans.map(x=>({date:x.date,kind:x.kind,amountMinor:str(x.amountMinor)}))};
+ // Never combine registers. An imported or already-used V2 workspace must not fall back to stale legacy data.
+ const [imported,v2Entries,v2Plans,profile,entries,legacyPlans]=await Promise.all([
+ tx.financeImport.findUnique({where:{workspaceId},select:{workspaceId:true}}),
+ tx.financeJournal.count({where:{workspaceId}}),tx.financePlan.count({where:{workspaceId}}),
+ tx.budgetProfile.findUnique({where:{workspaceId}}),
+ tx.ledgerEntry.findMany({where:{workspaceId},select:{kind:true,amount:true},take:1001}),
+ tx.plannedFlow.findMany({where:{workspaceId},select:{kind:true,amount:true,date:true},orderBy:{id:'asc'},take:367})
+ ]);
+ if(imported||v2Entries||v2Plans||!profile)return null;
+ if(entries.length>1000||legacyPlans.length>366)reject(409,'Legacy budget capacity exceeded');
+ const minor=(n:number)=>str(legacySomToMinor(n));
+ const balance=entries.reduce((n,e)=>n+(e.kind==='INCOME'?legacySomToMinor(e.amount):-legacySomToMinor(e.amount)),legacySomToMinor(profile.openingBalance));
+ return {today:tashkentDate(),payday:profile.payday,reserveMinor:minor(profile.reserve),dailySpendMinor:minor(profile.dailySpend),balanceMinor:str(balance),flows:legacyPlans.map(p=>({date:p.date,kind:p.kind,amountMinor:minor(p.amount)}))};
 }
 function paymentView(p:DemoPayment){return {id:p.id,destination:p.destination,scenario:p.scenario,workspaceId:p.workspaceId,amountMinor:str(p.amountMinor),feeMinor:str(p.feeMinor),totalMinor:str(p.amountMinor+p.feeMinor),tariffVersion:p.tariffVersion,status:p.status,billerStatus:p.billerStatus,settlementStatus:p.settlementStatus,expiresAt:p.expiresAt,createdAt:p.createdAt,simulated:true}}
 async function guard(tx:Tx,p:DemoPayment){
