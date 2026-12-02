@@ -1,0 +1,59 @@
+name: Security dependency remediation candidate
+on:
+  pull_request:
+    branches: ['feature/package-e-product-rebuild']
+permissions:
+  contents: read
+concurrency:
+  group: security-dependency-candidate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  candidate:
+    if: (github.head_ref == 'feature/h-security-hardening' || github.head_ref == 'feature/i1-integrated-release-candidate') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve narrowly scoped advisory candidate
+        run: |
+          mkdir -p candidate
+          git rev-parse HEAD > candidate/SOURCE-COMMIT.txt
+          # Only a disposable CI checkout. No push or deployment.
+          # DeepmergeTS 8 is a major override and needs explicit compatibility review.
+          npm pkg set 'overrides.postcss=^8.5.23' 'overrides.effect=^3.22.1' 'overrides.deepmerge-ts=^8.0.0'
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          cp package.json package-lock.json candidate/
+          git diff --stat -- package.json package-lock.json > candidate/DIFF-STAT.txt
+      - name: Verify advisory results on candidate
+        run: |
+          set +e
+          npm audit --json --audit-level=high > candidate/npm-audit.json
+          rc=$?
+          set -e
+          node scripts/security-audit-summary.mjs candidate/npm-audit.json
+          test "$rc" -eq 0
+      - name: Compatibility build and unit tests
+        if: always() && hashFiles('candidate/package-lock.json') != ''
+        env:
+          DATABASE_URL: postgresql://build:build@127.0.0.1:5432/oylik_test
+          BETTER_AUTH_SECRET: build-only-placeholder-not-runtime-secret
+          OYLIK_RUNTIME_MODE: demo
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npx --no-install prisma validate
+          npm run build
+      - name: Upload review candidate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: H-dependency-candidate
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 14

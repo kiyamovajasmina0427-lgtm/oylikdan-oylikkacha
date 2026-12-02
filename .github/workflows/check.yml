@@ -117,7 +117,7 @@ jobs:
             if curl -fsS http://127.0.0.1:3000/api/health && curl -fsS http://127.0.0.1:3004/api/health; then break; fi
             sleep 2
           done
-          OYLIK_PLAYWRIGHT_MODULE="$RUNNER_TEMP/oylik-browser/node_modules/playwright/index.mjs" node scripts/account-browser-e2e.mjs
+          OYLIK_VISUAL_EVIDENCE=1 OYLIK_PLAYWRIGHT_MODULE="$RUNNER_TEMP/oylik-browser/node_modules/playwright/index.mjs" node scripts/account-browser-e2e.mjs
       - name: Verify demo access is denied
         env:
           OYLIK_RUNTIME_MODE: demo
@@ -134,6 +134,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3001/api/auth/sign-up/email -H 'Content-Type: application/json' -d '{}')" = 403
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/account/mobile-lab)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/mobile/preview)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3001/api/native-test/simulate -H 'Content-Type: application/json' -d '{}')" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/legal)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/finance)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/account)" = 307
@@ -150,6 +151,21 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/demo-admin)" = 307
           curl -fsS http://127.0.0.1:3001/manifest.webmanifest >/dev/null
           curl -fsS http://127.0.0.1:3001/offline.html >/dev/null
-          OYLIK_PLAYWRIGHT_MODULE="$RUNNER_TEMP/oylik-browser/node_modules/playwright/index.mjs" node scripts/browser-e2e.mjs
+          OYLIK_VISUAL_EVIDENCE=1 OYLIK_PLAYWRIGHT_MODULE="$RUNNER_TEMP/oylik-browser/node_modules/playwright/index.mjs" node scripts/browser-e2e.mjs
       - name: Verify dependency lock unchanged
         run: git diff --exit-code -- package-lock.json
+
+      - name: Record visual evidence source
+        if: always()
+        run: |
+          mkdir -p visual-evidence
+          git rev-parse HEAD > visual-evidence/CHECKOUT-COMMIT.txt
+          printf '%s\n' "${{ github.event.pull_request.head.sha }}" > visual-evidence/PR-HEAD.txt
+      - name: Upload synthetic UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: OYLIK-F-visual-browser-evidence
+          path: visual-evidence/
+          if-no-files-found: error
+          retention-days: 14

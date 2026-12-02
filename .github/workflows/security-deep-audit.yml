@@ -1,0 +1,51 @@
+name: H7 source and history security audit
+on:
+  pull_request:
+    branches: ['feature/package-e-product-rebuild']
+permissions:
+  contents: read
+concurrency:
+  group: security-deep-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    if: (github.head_ref == 'feature/h-security-hardening' || github.head_ref == 'feature/i1-integrated-release-candidate') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare redacted evidence
+        run: |
+          mkdir -p deep-audit
+          git rev-parse HEAD > deep-audit/SOURCE-COMMIT.txt
+      - name: Reachable history secret scan
+        run: |
+          set -o pipefail
+          python3 scripts/security-history-audit.py | tee deep-audit/history.txt
+      - name: Install isolated Semgrep CLI
+        if: always()
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oylik-sast"
+          "$RUNNER_TEMP/oylik-sast/bin/pip" install --disable-pip-version-check semgrep==1.187.0
+          "$RUNNER_TEMP/oylik-sast/bin/semgrep" --version > deep-audit/semgrep-version.txt
+      - name: Local AST security rules (no registry rules or uploads)
+        if: always()
+        run: |
+          set -o pipefail
+          set +e
+          "$RUNNER_TEMP/oylik-sast/bin/semgrep" scan --config security/semgrep.yml --metrics off --disable-version-check --error --strict --json --output "$RUNNER_TEMP/oylik-sast-result.json" app lib shared mobile/connected-test/app/src/main
+          rc=$?
+          set -e
+          python3 scripts/sast-summary.py "$RUNNER_TEMP/oylik-sast-result.json" | tee deep-audit/sast.txt
+          test "$rc" -eq 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: H7-deep-audit-redacted
+          path: deep-audit/
+          if-no-files-found: error
+          retention-days: 14

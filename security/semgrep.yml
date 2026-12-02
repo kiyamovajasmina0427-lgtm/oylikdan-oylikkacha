@@ -1,0 +1,47 @@
+rules:
+  - id: oylik-unsafe-sql
+    languages: [javascript, typescript]
+    message: Unsafe raw SQL API requires removal or independent review.
+    severity: ERROR
+    pattern-either:
+      - pattern: $DB.$queryRawUnsafe(...)
+      - pattern: $DB.$executeRawUnsafe(...)
+  - id: oylik-dynamic-eval
+    languages: [javascript, typescript]
+    message: Dynamic code execution is not permitted in application code.
+    severity: ERROR
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+  - id: oylik-shell-execution
+    languages: [javascript, typescript]
+    message: Shell execution in application code is not allowed.
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: $CP.exec(...)
+          - pattern: $CP.execSync(...)
+      - metavariable-regex:
+          metavariable: $CP
+          regex: '(childProcess|child_process|cp)'
+  - id: oylik-webview-js-bridge
+    languages: [java]
+    message: Native client must not expose a WebView JavaScript bridge.
+    severity: ERROR
+    pattern: $WEB.addJavascriptInterface(...)
+  - id: oylik-unsafe-native-tls
+    languages: [java]
+    message: Native TLS verification must use system defaults.
+    severity: ERROR
+    pattern-either:
+      - pattern: $CONN.setHostnameVerifier(...)
+      - pattern: $CONN.setSSLSocketFactory(...)
+      - pattern: $CONN.setDefaultHostnameVerifier(...)
+      - pattern: $CONN.setDefaultSSLSocketFactory(...)
+  - id: oylik-insecure-native-random
+    languages: [java]
+    message: Use a cryptographically secure random source for native security operations.
+    severity: ERROR
+    pattern-either:
+      - pattern: new java.util.Random(...)
+      - pattern: Math.random()

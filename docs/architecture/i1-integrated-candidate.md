@@ -1,0 +1,12 @@
+# I1 — integrated synthetic release candidate (draft)
+Source lineage: H7 d66b3fea45c6edbe1cb48df44f7ec8cc238e53e8 already contains cumulative F UI, G native tools, G2 deployment configs and H security. Base E e3910a5b773ce9cd7ef79a3911572a6f4febf2f4. Do not merge older divergent PRs independently or overwrite main. This branch changes only integration fixes and test gates. H7 native compile #18 (including unsigned R8 APK/AAB and Android lint), security #6, history/AST #1 and dependency compatibility #5 passed; general CI #90 was still running at branch creation. Not release approved.
+
+## Integrated scope
+- Public web, authenticated web cabinet, shared Prisma/PostgreSQL finance, and independent native UI. Hosted preview remains read-only. Hosted device-test is a distinct expiring synthetic mode. Web UI is read-only there, but device-test API authorizes keyed writes to permitted synthetic accounts; a browser with those credentials can also issue the same authenticated API calls. Do not claim native-only cryptographic client authorization.
+- Registration invite appears on all web auth routes for both hosted modes. Legal documents delivered to Android must match canonical web documents. Local isolated integration asserts keyed native-style editor write, replay and independent read-only web session parity (balance and forecast), not an actual native runtime or hosted TLS test.
+- Re-enable all six independent checks on this candidate: general CI, native compile/R8/lint, config, source/advisory/SBOM, dependency compatibility, history/AST. All must pass on same candidate head; no skipping due to changed branch names. Android emulator remains deferred per user.
+- Real device test requires exact approved HTTPS domain, separately isolated DB, certs, invite, server expiry and debug signed APK built for that domain. Placeholder-host unsigned APK/AAB is not installable or production signed. Do not publish or share real data.
+- Remaining blockers: physical device, TLS/actual container boot, backup restore, main branch protection, cross-process ambiguous write recovery, full independent penetration testing, official signing/brand/legal/provider approvals. No changes to existing main, Render, Hetzner or live database. No paid provisioning.
+
+## Release evidence
+Pin exact head SHA, CI run IDs, archive and file SHA256, selected artifact and supported feature boundaries. Document every skipped/failed gate. Do not call this production-ready. Draft until all applicable CI and approval gates are verified.

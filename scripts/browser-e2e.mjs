@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createServer,request as httpRequest} from 'node:http';
-import {readFile,stat} from 'node:fs/promises';
+import {readFile,stat,mkdir} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const modulePath=process.env.OYLIK_PLAYWRIGHT_MODULE;
@@ -17,6 +17,9 @@ const server=createServer(async(req,res)=>{
  }catch{res.writeHead(404).end()}
 });
 await new Promise((ok,fail)=>{server.once('error',fail);server.listen(3002,'127.0.0.1',ok)});
+const visual=process.env.OYLIK_VISUAL_EVIDENCE==='1';
+if(visual)await mkdir('visual-evidence',{recursive:true});
+const capture=async(page,name)=>{if(visual)await page.screenshot({path:'visual-evidence/'+name+'.png',animations:'disabled',caret:'hide'})};
 const browser=await chromium.launch({headless:true});
 try{
  async function smoke(origin,width,full=false){
@@ -27,17 +30,18 @@ try{
    await page.goto(origin,{waitUntil:'networkidle'});await page.getByRole('heading',{name:'Moliyaviy nazorat',exact:true}).waitFor();
    const balance=page.getByTestId('demo-balance'),limit=page.getByTestId('demo-daily-limit');
    const numbers=async locator=>(await locator.innerText()).replace(/[^0-9]/g,'');
-   assert.equal(await numbers(balance),'2200000');assert.equal(await numbers(limit),'129166');
+   assert.equal(await numbers(balance),'2200000');assert.equal(await numbers(limit),'129166');assert.equal(await page.locator('.oy-overview-actions a').count(),2);assert.ok(await page.locator('.oy-overview-actions a').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height>=44)),'shortcut target '+width);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'horizontal overflow '+width);
-   const nav=page.locator(width<=760?'.oy-bottom':'.oy-side nav');assert.ok(await nav.isVisible());
+   if(width===390||width===320||width===1280)await capture(page,(origin.includes(':3002')?'offline':'demo')+'-overview-'+width);
+   const nav=page.locator(width<=760?'.oy-bottom':'.oy-side nav');assert.ok(await nav.isVisible());assert.ok(await nav.locator('a').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height>=44)),'navigation tap target '+width);
    const go=async name=>{await page.locator('a[href="#/'+name+'"]').filter({visible:true}).first().click();await page.locator('[data-screen="'+name+'"]').waitFor()};
-   await go('insight');assert.equal(await nav.locator('a[href="#/insight"]').getAttribute('aria-current'),'page');assert.equal(await balance.count(),0);assert.equal(await page.locator('#transactions').count(),0);
+   await go('insight');if(width===390)await capture(page,(origin.includes(':3002')?'offline':'demo')+'-forecast-'+width);assert.equal(await nav.locator('a[href="#/insight"]').getAttribute('aria-current'),'page');assert.equal(await balance.count(),0);assert.equal(await page.locator('#transactions').count(),0);
    await page.goBack();await page.locator('[data-screen="overview"]').waitFor();assert.equal(await numbers(balance),'2200000');
    await page.goForward();await page.locator('[data-screen="insight"]').waitFor();await go('overview');
    await page.getByRole('button',{name:'Rus tiliga o‘tish'}).click();await page.getByRole('heading',{name:'Контроль финансов',exact:true}).waitFor();
    assert.equal(await page.locator('.oy-app').getAttribute('lang'),'ru');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Russian overflow '+width);
    await page.getByRole('button',{name:'На узбекский'}).click();await page.getByRole('heading',{name:'Moliyaviy nazorat',exact:true}).waitFor();
-   await page.getByRole('button',{name:'☾ Mavzu'}).click();assert.ok(await page.locator('.oy-app').evaluate(e=>e.classList.contains('oy-dark')));
+   await page.getByRole('button',{name:'☾ Mavzu'}).click();assert.ok(await page.locator('.oy-app').evaluate(e=>e.classList.contains('oy-dark')));await page.waitForFunction(()=>getComputedStyle(document.querySelector('.oy-app')).backgroundColor==='rgb(15, 23, 42)');if(width===390)await capture(page,(origin.includes(':3002')?'offline':'demo')+'-dark-'+width);
    await page.getByRole('button',{name:'Yashirish',exact:true}).click();assert.equal(await balance.innerText(),'••••');await go('insight');assert.equal(await page.locator('.oy-chart').count(),0);await go('overview');
    await page.getByRole('button',{name:'Ko‘rsatish',exact:true}).click();await go('insight');await page.locator('.oy-chart').waitFor();await go('overview');
    if(full){
@@ -60,8 +64,8 @@ try{
    assert.deepEqual(errors,[],'browser errors '+origin+' '+width);console.log('PASS browser '+origin+' '+width+'px UZ/RU, theme, hide, navigation'+(full?', simulator, payment lifecycle, risk deny, premium':''));
   }finally{await context.close()}
  }
- for(const width of [360,390,768,1280])await smoke(base,width,width===390);
- for(const width of [360,1280]){
+ for(const width of [320,360,390,414,768,1280])await smoke(base,width,width===390);
+ for(const width of [320,360,1280]){
   const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'}),page=await ctx.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   try{
@@ -70,13 +74,13 @@ try{
    assert.equal(await page.locator('[data-screen]').count(),0);
    assert.equal(await page.locator('input').count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'website overflow '+width);
-   await page.getByRole('link',{name:'Sinov maxfiyligi'}).click();await page.getByRole('heading',{name:'Sinov maxfiyligi',exact:true}).waitFor();
+   await capture(page,'website-'+width);await page.getByRole('link',{name:'Sinov maxfiyligi'}).click();await page.getByRole('heading',{name:'Sinov maxfiyligi',exact:true}).waitFor();
    await page.goBack();await page.getByRole('link',{name:'Interaktiv demo'}).click();await page.locator('[data-screen="overview"]').waitFor();
    assert.deepEqual(errors,[]);
    console.log('PASS website isolation, legal navigation and demo link '+width+'px');
   }finally{await ctx.close()}
  }
- await smoke('http://127.0.0.1:3002',390,true);
+ await smoke('http://127.0.0.1:3002',320);await smoke('http://127.0.0.1:3002',390,true);
  // Chromium's context offline emulation may not affect a service worker's own
  // network fetch. Use a real loopback transport interruption for that assertion.
  let disconnected=false,blockedRoot=0;

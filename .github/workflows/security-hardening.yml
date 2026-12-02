@@ -1,0 +1,59 @@
+name: Security hardening evidence
+on:
+  pull_request:
+    branches: ['feature/package-e-product-rebuild']
+permissions:
+  contents: read
+concurrency:
+  group: security-hardening-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  security:
+    if: (github.head_ref == 'feature/h-security-hardening' || github.head_ref == 'feature/i1-integrated-release-candidate') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Evidence provenance
+        run: |
+          mkdir -p security-evidence
+          git rev-parse HEAD > security-evidence/SOURCE-COMMIT.txt
+          node --version > security-evidence/TOOL-VERSIONS.txt
+          npm --version >> security-evidence/TOOL-VERSIONS.txt
+      - name: Targeted source and secret policy gate
+        run: |
+          set -o pipefail
+          python3 scripts/security-source-audit.py | tee security-evidence/source-check.txt
+      - name: Dependency install (ignore lifecycle scripts)
+        if: always()
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Dependency advisory gate (high and critical)
+        if: always()
+        run: |
+          set +e
+          npm audit --json --audit-level=high > security-evidence/npm-audit.json
+          audit_status=$?
+          set -e
+          node scripts/security-audit-summary.mjs security-evidence/npm-audit.json | tee security-evidence/npm-audit-summary.json
+          test "$audit_status" -eq 0
+        shell: bash
+      - name: Generate dependency SBOM
+        if: always()
+        run: npm sbom --sbom-format cyclonedx > security-evidence/npm-sbom.cdx.json
+      - name: Security regression unit tests
+        if: always()
+        run: node --test tests/request-body.test.mjs tests/hosted-device-test.test.mjs tests/hosted-preview.test.mjs | tee security-evidence/security-tests.txt
+      - name: Upload security evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: H-security-evidence
+          path: security-evidence/
+          if-no-files-found: error
+          retention-days: 14

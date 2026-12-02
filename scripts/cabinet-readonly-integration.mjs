@@ -19,6 +19,9 @@ assert.equal((await request(reader,path,undefined,cookie)).status,401,'No data b
 const gated=await request(reader,'/account',undefined,cookie);assert.equal(gated.status,307);assert.match(gated.headers.get('location')||'',/\/account\/acceptance$/);
 assert.equal((await request(reader,'/api/legal')).status,401);
 const notice=await json(await request(reader,'/api/legal',undefined,cookie),200);assert.equal(notice.accepted,false);
+assert.equal(notice.documents.length,2);
+const {PREVIEW_DOCUMENTS}=await import('../shared/legal/preview-documents.mjs');
+assert.deepEqual(notice.documents,PREVIEW_DOCUMENTS,'Native document payload must match web policy source');
 const {version,termsHash,privacyHash}=notice,acceptance={version,termsHash,privacyHash,termsAccepted:true,privacyAcknowledged:true};
 await json(await request(reader,'/api/legal',{...acceptance,version:'old'},cookie),409);
 await json(await request(reader,'/api/legal',{...acceptance,privacyAcknowledged:false},cookie),409);
@@ -34,6 +37,17 @@ const after=await json(await request(reader,path,undefined,cookie),200);assert.d
 const advice=await json(await request(reader,'/api/assistant',{workspace,topic:'budget',useGemini:true},cookie),200);assert.equal(advice.source,'rules');
 const page=await request(reader,'/account',undefined,cookie);assert.equal(page.status,200);const html=await page.text();assert.match(html,/data-testid="readonly-cabinet"/);assert.doesNotMatch(html,/>\+ Shaxsiy muhit</);
 console.log('PASS authenticated read-only cabinet, write denial, header spoof denial, no mutation and local advice');
+// Native-style UUID-keyed editor requests and an independent web reader session use the same authoritative DB.
+const entryKey=randomUUID(),entry={workspace,action:'entry',kind:'INCOME',name:'Synthetic native income',category:'Other',amount:200000,date};
+await json(await request(editor,'/api/finance',entry,editorCookie,{'idempotency-key':entryKey}),200);
+const replay=await json(await request(editor,'/api/finance',entry,editorCookie,{'idempotency-key':entryKey}),200);assert.equal(replay.replayed,true);
+const synchronized=await json(await request(reader,path,undefined,cookie),200);
+assert.equal(synchronized.balance,1900000);assert.equal(synchronized.forecast.limit,130000);
+assert.equal(synchronized.entries.length,before.entries.length+1);
+assert.equal(synchronized.entries.every(e=>e.canDelete===false),true);
+const editorView=await json(await request(editor,path,undefined,editorCookie),200);
+assert.equal(editorView.balance,synchronized.balance);assert.deepEqual(editorView.forecast,synchronized.forecast);
+console.log('PASS keyed editor/web reader parity, exactly-once replay and identical forecast in isolated local DB');
 
 // Explicit local mobile protocol experiment: browser session -> S256 proof -> scoped bearer.
 const {opaqueSecret,codeChallenge}=await import('../shared/security/mobile-preview.mjs');
@@ -52,7 +66,7 @@ await json(await request(reader,endpoint),401);
 await json(await request(reader,endpoint,undefined,cookie,bearer),401);
 const listed=await json(await request(reader,endpoint,undefined,'',bearer),200);assert.ok(listed.workspaces.some(w=>w.id===workspace));
 const summary=await json(await request(reader,endpoint+'?workspace='+workspace,undefined,'',bearer),200);
-assert.equal(summary.balance,before.balance);assert.equal(summary.forecast.limit,before.forecast.limit);
+assert.equal(summary.balance,synchronized.balance);assert.equal(summary.forecast.limit,synchronized.forecast.limit);
 await json(await request(reader,endpoint+'?workspace=unknown',undefined,'',bearer),404);
 await json(await request(reader,'/api/finance',{workspace,action:'profile'},'',bearer),401);
 await json(await request(reader,endpoint,{action:'entry',workspace},'',bearer),400);
