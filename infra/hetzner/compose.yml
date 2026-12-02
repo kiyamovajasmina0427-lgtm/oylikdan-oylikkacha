@@ -1,0 +1,87 @@
+name: oylik-preview
+services:
+  db:
+    image: ${POSTGRES_IMAGE:?set immutable postgres 16 image digest}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: oylik_bootstrap
+      POSTGRES_DB: oylik_staging
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_bootstrap_password
+    secrets:
+      - db_bootstrap_password
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/tls/fullchain.pem
+      - -c
+      - ssl_key_file=/tls/privkey.pem
+      - -c
+      - hba_file=/etc/oylik/pg_hba.conf
+      - -c
+      - password_encryption=scram-sha-256
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./pg_hba.conf:/etc/oylik/pg_hba.conf:ro
+      - ${DB_TLS_DIR:?set private database TLS directory}:/tls:ro
+    networks:
+      backend:
+        aliases:
+          - ${DB_TLS_HOST:?set database certificate DNS name}
+    healthcheck:
+      test: ["CMD","pg_isready","-U","oylik_bootstrap","-d","oylik_staging"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  app:
+    image: ${APP_IMAGE:?set immutable preview application image}
+    restart: unless-stopped
+    env_file: [".env.preview-app"]
+    depends_on:
+      db:
+        condition: service_healthy
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [frontend,backend]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+      start_period: 30s
+  proxy:
+    image: ${NGINX_IMAGE:?set immutable nginx image digest}
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      PREVIEW_HOST: ${PREVIEW_HOST:?set approved preview DNS host}
+      NGINX_ENVSUBST_FILTER: "^PREVIEW_HOST$"
+    ports: ["80:80","443:443"]
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${WEB_TLS_DIR:?set web TLS directory}:/tls:ro
+    networks: [frontend]
+  bootstrap:
+    image: ${APP_IMAGE:?set immutable preview application image}
+    profiles: [operator]
+    env_file: [".env.preview-bootstrap"]
+    networks: [backend]
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["node","infra/hetzner/bootstrap-fresh.mjs","--confirm-new-empty-preview"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+networks:
+  frontend: {}
+  backend:
+    internal: true
+volumes:
+  dbdata: {}
+secrets:
+  db_bootstrap_password:
+    file: ${DB_BOOTSTRAP_PASSWORD_FILE:?set protected bootstrap password file}

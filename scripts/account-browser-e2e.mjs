@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {mkdir} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {tashkentDate,addDays} from '../shared/dates.mjs';
 const editor='http://127.0.0.1:3000',reader='http://127.0.0.1:3004';
@@ -18,24 +19,27 @@ const {id:workspace}=await (await setup('/api/workspaces',{type:'PERSONAL'},cook
 const today=tashkentDate();
 await setup('/api/finance',{workspace,action:'profile',openingBalance:2000000,reserve:500000,dailySpend:50000,payday:addDays(today,10)},cookie);
 await setup('/api/finance',{workspace,action:'entry',kind:'EXPENSE',name:'Synthetic expense',category:'Food',amount:200000,date:today},cookie);
+const visual=process.env.OYLIK_VISUAL_EVIDENCE==='1';
+if(visual)await mkdir('visual-evidence',{recursive:true});
 const browser=await chromium.launch({headless:true});
 try{
- for(const width of [360,1280]){
+ for(const width of [320,360,1280]){
   const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'}),page=await ctx.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   try{
    await page.goto(reader+'/account');await page.waitForURL('**/auth');
    await page.goto(reader+'/login');await page.getByLabel('Test email (@example.test)',{exact:true}).fill(email);await page.getByLabel('Parol',{exact:true}).fill(password);
    await page.getByRole('button',{name:'Davom etish',exact:true}).click();
-   if(width===360){
+   if(width===320){
     await page.waitForURL('**/account/acceptance');
     const confirm=page.getByRole('button',{name:'Tasdiqlash va davom etish'});assert.ok(await confirm.isDisabled());
     await page.getByRole('checkbox').nth(0).check();assert.ok(await confirm.isDisabled());await page.getByRole('checkbox').nth(1).check();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'acceptance overflow');await confirm.click();
    }
    await page.waitForURL('**/account');await page.getByTestId('readonly-cabinet').waitFor();
-   await page.getByTestId('account-balance').waitFor();
+   await page.getByTestId('account-balance').waitFor();assert.ok(await page.locator('nav a').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height>=44)),'cabinet navigation tap target '+width);
    assert.match((await page.getByTestId('account-balance').innerText()).replace(/\D/g,''),/1800000/);
+   if(visual)await page.screenshot({path:'visual-evidence/cabinet-overview-'+width+'.png',animations:'disabled',caret:'hide'});
    for(const screen of ['plan','ledger','calendar','radar','goals','intelligence','family','overview']){
     await page.locator('a[href="#/'+screen+'"]').click();
     await page.locator('main[data-account-screen="'+screen+'"]').waitFor();
@@ -44,6 +48,7 @@ try{
     assert.equal(await page.locator('#overview').count(),screen==='overview'?1:0);
     assert.equal(await page.locator('#ledger').count(),screen==='ledger'?1:0);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'cabinet overflow '+screen+' '+width);
+    if(visual&&screen==='ledger'&&width===1280)await page.screenshot({path:'visual-evidence/cabinet-ledger-'+width+'.png',animations:'disabled',caret:'hide'});
    }
    await page.goBack();await page.locator('main[data-account-screen="family"]').waitFor();
    await page.goto(reader+'/account#/ledger');await page.locator('main[data-account-screen="ledger"]').waitFor();await page.locator('#ledger').getByTestId('transaction-name').filter({hasText:/^Synthetic expense$/}).waitFor({state:'visible'});

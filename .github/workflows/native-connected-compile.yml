@@ -1,0 +1,55 @@
+name: Native Android compile and artifact
+on:
+  pull_request:
+    branches: ['feature/package-e-product-rebuild']
+permissions:
+  contents: read
+concurrency:
+  group: native-compile-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  compile:
+    if: github.head_ref == 'feature/g2-hetzner-preview-preparation' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: false
+          cmdline-tools-version: 12266719
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Native route and palette checks (no emulator)
+        run: |
+          mkdir -p /tmp/native-style-check
+          javac -d /tmp/native-style-check mobile/connected-test/app/src/main/java/uz/oylikplus/connectedtest/NativeStyle.java scripts/NativeStyleCheck.java
+          java -cp /tmp/native-style-check uz.oylikplus.connectedtest.NativeStyleCheck
+      - name: Compile separate debug-only native app
+        run: |
+          gradle --no-daemon -p mobile/connected-test assembleDebug
+          mkdir -p connected-artifact
+          cp mobile/connected-test/app/build/outputs/apk/debug/app-debug.apk connected-artifact/OYLIK-connected-local-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose connected-artifact/OYLIK-connected-local-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging connected-artifact/OYLIK-connected-local-test.apk | tee connected-artifact/APK-badging.txt
+          grep -Fq "name='uz.oylikplus.connectedtest'" connected-artifact/APK-badging.txt
+          git rev-parse HEAD > connected-artifact/SOURCE-COMMIT.txt
+          (cd connected-artifact && sha256sum *.apk > SHA256SUMS.txt)
+      - name: Document compile-only scope
+        run: |
+          printf '%s\n' 'DEBUG LOCAL TEST ONLY; native runtime, physical device, HTTPS and biometrics NOT validated.' > connected-artifact/README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OYLIK-native-connected-compile-only
+          path: connected-artifact/
+          if-no-files-found: error
+          retention-days: 14
