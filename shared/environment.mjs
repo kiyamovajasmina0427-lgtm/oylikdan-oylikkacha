@@ -25,13 +25,29 @@ export function isHostedPreview(env){
   return entries.length===2&&db.searchParams.get('sslmode')==='require'&&db.searchParams.get('sslaccept')==='strict';
  }catch{return false}
 }
-export function accountEnabled(env){return isLocalTest(env)||isHostedPreview(env)}
+// Separate, short-lived, operator-approved synthetic phone test. Never enable on Render.
+export function isHostedDeviceTest(env){
+ if(env.OYLIK_RUNTIME_MODE!=='device-test'||env.OYLIK_DEVICE_TEST_ENABLED!=='1'||env.OYLIK_PREVIEW_ENABLED==='1'||env.RENDER||env.RENDER_EXTERNAL_URL)return false;
+ if(typeof env.OYLIK_DEVICE_TEST_UNTIL!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(env.OYLIK_DEVICE_TEST_UNTIL))return false;
+ const end=Date.parse(env.OYLIK_DEVICE_TEST_UNTIL),remaining=end-Date.now();
+ if(!Number.isFinite(end)||remaining<=0||remaining>48*3600000)return false;
+ try{
+  const origin=new URL(env.BETTER_AUTH_URL||''),db=new URL(env.DATABASE_URL||'');
+  if(origin.origin!==env.OYLIK_DEVICE_TEST_ORIGIN||origin.port||origin.hostname.endsWith('.onrender.com')||db.pathname!=='/oylik_device_test')return false;
+  db.pathname='/oylik_staging';
+  return isHostedPreview({...env,OYLIK_RUNTIME_MODE:'preview',OYLIK_PREVIEW_ENABLED:'1',DATABASE_URL:db.toString()});
+ }catch{return false}
+}
+export function accountEnabled(env){return isLocalTest(env)||isHostedPreview(env)||isHostedDeviceTest(env)}
 function previewURL(env,url){
- if(!isHostedPreview(env))return null;
+ if(!isHostedPreview(env)&&!isHostedDeviceTest(env))return null;
  try{const u=new URL(url);return u.origin===env.BETTER_AUTH_URL&&!u.username&&!u.password?u:null}catch{return null}
 }
 const previewDataPaths=new Set(['/api/finance','/api/workspaces','/api/family','/api/assistant','/api/legal']);
-export function allowAccountRequest(env,url){return allowTestRequest(env,url)||previewDataPaths.has(previewURL(env,url)?.pathname)}
+const devicePaths=new Set(['/api/finance','/api/workspaces','/api/assistant','/api/legal','/api/native-test/simulate','/api/native-test/contribution']);
+export function allowDeviceRequest(env,url){return isHostedDeviceTest(env)&&devicePaths.has(previewURL(env,url)?.pathname)}
+export function allowAccountRequest(env,url){return allowTestRequest(env,url)||allowDeviceRequest(env,url)||(isHostedPreview(env)&&previewDataPaths.has(previewURL(env,url)?.pathname))}
+export function nativeFinanceWritesAllowed(env){return financialWritesAllowed(env)||isHostedDeviceTest(env)}
 const previewAuthPost=new Set(['/api/auth/sign-up/email','/api/auth/sign-in/email','/api/auth/sign-out','/api/auth/two-factor/verify-totp','/api/auth/two-factor/verify-backup-code']);
 export function allowAccountAuth(env,url,method){
  if(allowTestRequest(env,url))return true;
